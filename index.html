@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en" data-suffix="Lineups">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brimstone Lineups</title>
+<style>
+:root{
+  --bg:#0f1923; --panel:#162330; --panel2:#1d2f3f; --line:#2c4458;
+  --text:#ece8e1; --muted:#8fa1b0; --accent:#ff4655;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(1200px 600px at 10% -10%,#1b2d3d 0,transparent 60%),var(--bg);
+  color:var(--text); min-height:100vh;
+  font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
+
+.top{position:sticky;top:0;z-index:40;background:rgba(15,25,35,.93);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topin{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .mark{width:12px;height:12px;background:var(--accent);transform:rotate(45deg)}
+.brand h1{font-size:22px}
+.brand h1 em{font-style:normal;color:var(--accent)}
+#count{color:var(--muted);font-size:13px}
+
+.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#toast{position:fixed;right:18px;bottom:18px;background:#0b121a;border:1px solid var(--line);border-left:4px solid #5fe3a1;padding:10px 14px;border-radius:6px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none;z-index:50;max-width:min(420px,90vw)}
+#toast.show{opacity:1;transform:none}
+#toast.err{border-left-color:var(--accent)}
+
+.maps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer;letter-spacing:.03em}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.chip .n{font-size:11px;background:rgba(0,0,0,.28);border-radius:999px;padding:1px 7px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.side{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:15px;color:var(--muted);margin-bottom:10px}
+
+.stage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:34px}
+.hint{color:var(--muted);font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{background:var(--panel2);color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:4px 12px;font:inherit;cursor:pointer}
+.seg button.on{color:#fff;border-color:var(--accent);background:#2b2430}
+
+.stage{
+  position:relative;width:100%;max-width:calc(78vh * var(--ratio,1));aspect-ratio:var(--ratio,1);
+  margin:10px auto 4px;border-radius:8px;
+  background:
+    linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px) 0 0/10% 10%,
+    linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px) 0 0/10% 10%,
+    #0b131b;
+}
+.stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;user-select:none;-webkit-user-drag:none;transition:opacity .2s}
+.stage img.loading{opacity:0}
+.stage .noimg{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);text-align:center;padding:20px;font-size:13px}
+.stage.noimg-on .noimg{display:grid}
+.stage.noimg-on img{display:none}
+#lines{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.trail{stroke:#fff;stroke-width:2;stroke-dasharray:6 6;opacity:.85;vector-effect:non-scaling-stroke}
+
+.marker{
+  position:absolute;width:clamp(20px,4%,34px);aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 28%,transparent);
+  padding:0;cursor:pointer;transition:transform .15s,background .15s;
+}
+.marker::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--c)}
+.marker:hover,.marker:focus-visible{transform:translate(-50%,-50%) scale(1.2);background:color-mix(in srgb,var(--c) 48%,transparent);z-index:5;outline:none}
+.marker.sel{z-index:6;background:color-mix(in srgb,var(--c) 55%,transparent);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 70%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+@media(prefers-reduced-motion:reduce){.marker.sel{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 40%,transparent)}}
+.tip{
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;
+  background:#0b121a;border:1px solid var(--line);color:var(--text);padding:3px 8px;font-size:12px;border-radius:4px;
+  opacity:0;pointer-events:none;transition:opacity .12s
+}
+.marker:hover .tip,.marker:focus-visible .tip,.marker.sel .tip{opacity:1}
+.origin{
+  position:absolute;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);
+  background:#fff;border:2px solid #0b121a;box-shadow:0 0 0 2px rgba(255,255,255,.35);pointer-events:none;z-index:4
+}
+
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:8px;justify-content:center}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:6px}
+.legend .sq{display:inline-block;width:9px;height:9px;background:#fff;transform:rotate(45deg);margin:0 7px 0 2px}
+
+.origin .tip{opacity:1;transform:translateX(-50%) rotate(-45deg);bottom:calc(100% + 12px);background:#fff;color:#0b121a;font-weight:700;border-color:#fff}
+.zoom{position:relative;height:170px;border-radius:8px;border:1px solid var(--line);background-color:#0b131b;background-repeat:no-repeat;overflow:hidden;margin-top:10px}
+.zoom .z{position:absolute;transform:translate(-50%,-50%)}
+.zoom .zo{width:16px;height:16px;background:#fff;border:2px solid #0b121a;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.zoom .zl{width:16px;height:16px;border-radius:50%;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 35%,transparent)}
+.zoom .cap{position:absolute;left:8px;top:6px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#fff;background:rgba(11,18,26,.75);padding:2px 6px;border-radius:4px}
+/* detail */
+.badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.badge{font-size:11px;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line);border-radius:4px;padding:2px 8px;color:var(--muted)}
+.badge.site{color:#0b121a;background:var(--c);border-color:var(--c);font-weight:700}
+#detail h2.title{font-size:22px;color:var(--text);margin:0 0 10px}
+.video{position:relative;aspect-ratio:16/9;background:#000;border-radius:8px;overflow:hidden}
+.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.novideo{display:grid;place-items:center;color:var(--muted);text-align:center;padding:16px;background:#0b131b;border:1px dashed var(--line)}
+.yt{display:inline-block;margin:8px 0 12px;font-size:13px;color:var(--muted)}
+.yt a{color:var(--text)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.stat .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.stat .v{font-size:28px;font-weight:700;line-height:1.15}
+.stat .v.txt{font-size:15px;font-weight:500;white-space:pre-wrap}
+.stat small{display:block;color:var(--muted);font-size:12px}
+.stat.wide{grid-column:1/-1}
+.tl{display:flex;height:26px;border-radius:6px;overflow:hidden;font-size:12px;margin-top:10px}
+.tl>div{display:flex;align-items:center;justify-content:center;min-width:56px;white-space:nowrap;overflow:hidden}
+.tl-wait{background:#33485a;color:#cfd8df}
+.tl-air{background:#ffb347;color:#2a1704;font-weight:700}
+.tl-def{background:#2b6e57;color:#dffbee}
+.cue{color:#ffb347!important}
+.clock{margin-top:12px}
+.clock .k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.cr{display:flex;gap:12px;padding:3px 8px;border-radius:5px;color:var(--muted);font-size:13px;border:1px solid transparent}
+.cr .t{width:54px;text-align:right;color:var(--text);font-variant-numeric:tabular-nums;flex:none}
+.cr.fire{background:linear-gradient(90deg,rgba(255,122,61,.25),rgba(255,70,85,.25));border-color:#ff7a3d;color:var(--text);font-weight:700}
+.formula{margin-top:6px;font-size:12px;color:var(--muted)}
+.tl-burn{background:linear-gradient(90deg,#ff7a3d,#ff4655);color:#1a0b0e;font-weight:700}
+.empty{color:var(--muted)}
+
+/* list */
+.list h3{font-size:12px;color:var(--muted);margin:10px 0 4px}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:inherit;padding:7px 8px;border-radius:6px;cursor:pointer;font:inherit}
+.item:hover{background:var(--panel2)}
+.item.sel{background:var(--panel2);border-color:var(--c)}
+.item .dot{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.item .meta{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+  <header class="top"><div class="topin">
+    <div class="brand"><span class="mark"></span><h1><span id="agentTitle">Brimstone</span> <em>Lineups</em></h1></div>
+    <div class="actions">
+      <span id="count"></span>
+      <div class="menu"><button class="btn sm" id="btnAgents" type="button" aria-haspopup="true" aria-expanded="false" title="Choose an agent">Agents ▾</button><div class="menu-list" id="agentList" role="menu" hidden></div></div>
+      <button class="btn sm" id="btnImport" type="button" title="Import lineups from a file or pasted JSON">Import…</button>
+      <button class="btn sm" id="btnExport" type="button" title="Download lineups.json">Export</button>
+      <button class="btn sm" id="btnCopy" type="button" title="Copy all lineups as JSON">Copy</button>
+      <a class="btn sm" href="uploads.html" style="text-decoration:none">☁ Packs</a>
+      <a class="btn sm" href="editor.html" style="text-decoration:none">✎ Editor</a>
+    </div>
+  </div></header>
+<div class="wrap">
+
+  <nav id="maps" class="maps" aria-label="Pick a map"></nav>
+
+  <main class="grid">
+    <section class="card">
+      <div class="stage-head">
+        <div id="sites" class="seg" aria-label="Filter by site"></div>
+        <span class="hint">Click a circle to see the lineup</span>
+      </div>
+      <div class="stage" id="stage">
+        <img id="mapImg" alt="Map minimap" class="loading" draggable="false">
+        <div class="noimg" id="noimg">Map image unavailable.<br>The page loads minimaps from valorant-api.com, which couldn’t be reached.</div>
+        <svg id="lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="markers"></div>
+      </div>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <aside class="side">
+      <section class="card" id="detail"></section>
+      <section class="card list" id="list"></section>
+    </aside>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ---------- settings ---------- */
+const DATA_URL = 'lineups.json';
+/* ---- timing rules (edit here if the game changes) ---- */
+const SPIKE  = 45;   // seconds from plant to detonation
+const DEFUSE = 7;    // seconds for a full defuse
+let BURN = 7;    // how long the molly burns after it lands (Duration in lineups.json = air time only)
+// Earliest moment to fire so the molly is extinguished exactly when a full defuse can no longer finish:
+//   wait = SPIKE - DEFUSE - (air time + BURN)
+const waitFor = (l, defuse = DEFUSE) => l.Duration == null ? null : Math.max(0, SPIKE - defuse - (l.Duration + BURN));
+// Spike sound/visual cues, in seconds after the plant (beeps speed up at 20s and 10s left; white sphere at 7s left)
+const SPIKE_CUES = [
+  {t:0,         label:'Spike planted — slow beeps', short:'the plant'},
+  {t:SPIKE-20,  label:'Beeps speed up (20s left)', short:'the beeps speed up'},
+  {t:SPIKE-10,  label:'Beeps speed up again (10s left)', short:'the beeps speed up again'},
+  {t:SPIKE-7,   label:'White sphere appears (7s left) — last moment to start a full defuse', short:'the white sphere appears'},
+  {t:SPIKE,     label:'Spike detonates'}
+];
+// "4.5s after the beeps speed up" — relative to the nearest cue
+function cueText(t){
+  let best = null;
+  for (const c of SPIKE_CUES) if (c.short && (!best || Math.abs(t - c.t) < Math.abs(t - best.t))) best = c;
+  const d = t - best.t;
+  if (Math.abs(d) < .05) return 'right as ' + best.short;
+  return `${Math.round(Math.abs(d) * 10) / 10}s ${d > 0 ? 'after' : 'before'} ${best.short} (${best.t}s mark)`;
+}
+const FALLBACK_MAPS = ['Abyss','Ascent','Bind','Breeze','Corrode','Fracture','Haven','Icebox','Lotus','Pearl','Split','Sunset'];
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(props || {})){
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()){ if (k != null && k !== false) e.append(k); }
+  return e;
+}
+const str = v => v == null ? '' : String(v).trim();
+const num = v => { if (v === '' || v == null) return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
+const fmt = n => n == null ? '—' : String(Math.round(n * 100) / 100);
+const same = (a,b) => str(a).toLowerCase() === str(b).toLowerCase();
+const SITE_COLORS = {a:'#ff4655', b:'#3fb6ff', c:'#5fe3a1', mid:'#ffc247'};
+const siteColor = s => SITE_COLORS[str(s).toLowerCase()] || '#b48cff';
+const siteRank = s => { const i = ['a','b','c','mid'].indexOf(str(s).toLowerCase()); return i < 0 ? 9 : i; };
+const hasPos = l => l.X != null && l.Y != null;
+
+/* ===== shared data layer — identical in index.html and editor.html ===== */
+const STORE_KEY = 'brimstoneLineups.v1';          // lineups live in this browser's localStorage under this key
+const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','X','Y','OriginX','OriginY'];
+const r4 = v => v == null ? null : Math.round(v * 1e4) / 1e4;
+function pt(o){
+  if (!o || typeof o !== 'object') return [null,null];
+  return [num(o.X ?? o.x), num(o.Y ?? o.y)];
+}
+function normalizeOne(r){
+  // new format: Name, Location {X,Y}, Origin {X,Y}, Note.  Older flat format (X,Y,OriginX,OriginY, text Origin) still loads.
+  let [X,Y] = pt(r.Location); if (X == null){ X = num(r.X); Y = num(r.Y); }
+  let [OX,OY] = pt(r.Origin); if (OX == null){ OX = num(r.OriginX); OY = num(r.OriginY); }
+  const o = {...r}; delete o.Name; delete o.Origin; delete o.Note;
+  return Object.assign(o, {
+    Map:str(r.Map), Site:str(r.Site),
+    Location:str(r.Name) || (typeof r.Location === 'string' ? str(r.Location) : ''),
+    Duration:num(r.Duration),
+    Note:str(r.Note) || (typeof r.Origin === 'string' ? str(r.Origin) : ''),
+    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), X, Y, OriginX:OX, OriginY:OY
+  });
+}
+function listFrom(raw){   // a list, {lineups:[…]}, or a single lineup object
+  const arr = Array.isArray(raw) ? raw
+    : raw && Array.isArray(raw.lineups) ? raw.lineups
+    : raw && typeof raw === 'object' && 'Map' in raw ? [raw] : null;
+  if (!arr) throw new Error('Expected a list of lineups.');
+  return arr.filter(r => r && typeof r === 'object');
+}
+const normalize = raw => listFrom(raw).map(normalizeOne);
+function serialize(l){
+  const o = {Map:l.Map, Site:l.Site, Name:l.Location,
+             Location:{X:r4(l.X), Y:r4(l.Y)},
+             Duration:l.Duration,
+             Origin:{X:r4(l.OriginX), Y:r4(l.OriginY)},
+             Note:l.Note, Agent:l.Agent, Video:l.Video};
+  for (const k of Object.keys(l)) if (!KNOWN.includes(k) && k[0] !== '_') o[k] = l[k];
+  return o;
+}
+const toJSON = list => JSON.stringify(list.map(serialize), null, 2) + '\n';
+
+function loadStored(){
+  try { const t = localStorage.getItem(STORE_KEY); return t == null ? null : normalize(JSON.parse(t)); }
+  catch(e){ return null; }
+}
+function saveStored(list){
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(list.map(serialize))); return true; }
+  catch(e){ return false; }
+}
+function clearStored(){ try { localStorage.removeItem(STORE_KEY); } catch(e){} }
+
+const sig = l => JSON.stringify([l.Map, l.Site, l.Location, r4(l.X), r4(l.Y), r4(l.OriginX), r4(l.OriginY), l.Agent]);
+/* "same lineup" = same map + agent, and landing spot, start spot and air time all within a small tolerance (names/sites are ignored) */
+const POS_TOL = 0.015, DUR_TOL = 0.3;     // 1.5% of the map image, 0.3 seconds
+const near = (a, b, t) => a != null && b != null && Math.abs(a - b) <= t;
+function similar(a, b){
+  if (!same(a.Map, b.Map) || !same(a.Agent, b.Agent)) return false;
+  const pos = near(a.X, b.X, POS_TOL) && near(a.Y, b.Y, POS_TOL) && near(a.OriginX, b.OriginX, POS_TOL) && near(a.OriginY, b.OriginY, POS_TOL);
+  const dur = a.Duration == null && b.Duration == null ? true : near(a.Duration, b.Duration, DUR_TOL);
+  return pos && dur || sig(a) === sig(b);
+}
+function mergeLists(cur, add){
+  const out = cur.slice();
+  for (const x of add) if (!out.some(y => similar(x, y))) out.push(x);
+  return out;
+}
+
+function downloadText(text, name){
+  const url = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+  const a = h('a', {href:url, download:name}); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch(e){
+    try { const t = h('textarea', {style:'position:fixed;opacity:0'}); t.value = text; document.body.append(t); t.select();
+          const ok = document.execCommand('copy'); t.remove(); return ok; }
+    catch(_){ return false; }
+  }
+}
+
+/* ===== agents: which ability's lineups are shown (burn = seconds the effect lasts after landing; edit if the game changes) ===== */
+const AGENTS = {
+  Brimstone:{ability:'Incendiary',   burn:7},
+  Viper:    {ability:'Snake Bite',   burn:8},
+  Phoenix:  {ability:'Hot Hands',    burn:4},
+  Raze:     {ability:'Paint Shells', burn:0},    // bursts on impact, no lingering area
+  Killjoy:  {ability:'Nanoswarm',    burn:4.5}
+};
+const AGENT_ICONS = {   // simple original glyphs (flame, wave, spark, burst, swarm), not game artwork
+  Brimstone:'<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.4 1 2 2 2-.6-3 .2-5.8 1-8z"/>',
+  Viper:    '<path d="M3 15c2.5 0 2.5-6 5-6s2.5 6 5 6 2.5-6 5-6"/><circle cx="20" cy="9" r="1.3" fill="currentColor" stroke="none"/>',
+  Phoenix:  '<path d="M12 3l2 6 6 3-6 3-2 6-2-6-6-3 6-3z"/>',
+  Raze:     '<circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+  Killjoy:  '<circle cx="8" cy="9" r="2.2"/><circle cx="16" cy="9" r="2.2"/><circle cx="12" cy="16" r="2.2"/>'
+};
+const ICON_KEY = 'brimstoneLineups.agentIcons.v1';
+let ICON_URLS = {};
+try { ICON_URLS = JSON.parse(localStorage.getItem(ICON_KEY)) || {}; } catch(e){}
+function iconEl(a){
+  const s = h('span', {class:'aico', 'aria-hidden':'true'});
+  if (ICON_URLS[a]){
+    const im = h('img', {src:ICON_URLS[a], alt:'', width:'28', height:'28', loading:'lazy', referrerpolicy:'no-referrer'});
+    im.addEventListener('error', () => { delete ICON_URLS[a]; s.replaceChildren(); s.innerHTML = glyph(a); });
+    s.append(im); s.classList.add('pic');
+  } else s.innerHTML = glyph(a);
+  return s;
+}
+const glyph = a => '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + (AGENT_ICONS[a] || '') + '</svg>';
+/* agent portraits come from the same public API as the map images; the simple glyphs above are the fallback */
+async function loadAgentIcons(){
+  try {
+    const r = await fetch('https://valorant-api.com/v1/agents?isPlayableCharacter=true'); if (!r.ok) return;
+    const j = await r.json(), m = {};
+    for (const x of (j.data || [])) if (AGENTS[x.displayName] && (x.displayIconSmall || x.displayIcon)) m[x.displayName] = x.displayIconSmall || x.displayIcon;
+    if (Object.keys(m).length){ ICON_URLS = m; try { localStorage.setItem(ICON_KEY, JSON.stringify(m)); } catch(e){} if (typeof paintAgent === 'function') paintAgent(); }
+  } catch(e){}
+}
+const AGENT_KEY = 'brimstoneLineups.agent';
+function getAgent(){ try { const a = localStorage.getItem(AGENT_KEY); if (a && AGENTS[a]) return a; } catch(e){} return 'Brimstone'; }
+let AGENT = getAgent();
+BURN = AGENTS[AGENT].burn;
+const abilityName = () => AGENTS[AGENT].ability;
+function paintAgent(){
+  const t = document.getElementById('agentTitle'); if (t) t.textContent = AGENT;
+  const ab = document.getElementById('btnAgents'); if (ab) ab.replaceChildren(iconEl(AGENT), 'Agents ▾');
+  document.title = AGENT + ' ' + (document.documentElement.dataset.suffix || 'Lineups');
+}
+function chooseAgent(a){
+  AGENT = a; BURN = AGENTS[a].burn;
+  try { localStorage.setItem(AGENT_KEY, a); } catch(e){}
+  paintAgent();
+}
+function setupAgentMenu(onChange){
+  const btn = document.getElementById('btnAgents'), list = document.getElementById('agentList');
+  if (!btn || !list) return;
+  const close = () => { list.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
+  const open = () => {
+    list.replaceChildren(...Object.keys(AGENTS).map(a => h('button', {
+      type:'button', role:'menuitemradio', 'aria-checked':a === AGENT ? 'true' : 'false',
+      onclick:() => { close(); if (a !== AGENT){ chooseAgent(a); onChange(a); } }
+    }, iconEl(a), a, h('small', {}, AGENTS[a].ability))));
+    list.hidden = false; btn.setAttribute('aria-expanded', 'true');
+  };
+  btn.addEventListener('click', e => { e.stopPropagation(); list.hidden ? open() : close(); });
+  document.addEventListener('click', e => { if (!list.contains(e.target)) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  paintAgent(); loadAgentIcons();
+}
+
+/* Import / Export / Copy buttons (#btnImport, #btnExport, #btnCopy) + the import dialog */
+const DIALOG_CSS = `
+.dlg{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(580px,92vw)}
+.dlg::backdrop{background:rgba(0,0,0,.65)}
+.dlg h2{font-size:16px;margin:0 0 6px}
+.dlg .dhint{color:var(--muted);font-size:13px;margin:0 0 10px}
+.dlg textarea{display:block;width:100%;min-height:200px;background:#0f1b26;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:12px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+.dlg textarea:focus{outline:none;border-color:var(--accent)}
+.drow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.drow.end{justify-content:flex-end}
+.dmsg{font-size:13px}.dmsg.bad{color:#ff8a94}.dmsg.ok{color:var(--ok,#5fe3a1)}
+.menu{position:relative}
+.menu-list{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+.menu-list[hidden]{display:none}
+.menu-list button{display:flex;width:100%;gap:8px;align-items:center;background:transparent;border:0;color:var(--text);padding:8px 10px;border-radius:5px;font:inherit;cursor:pointer;text-align:left}
+.menu-list button:hover,.menu-list button:focus-visible{background:var(--panel2);outline:none}
+.menu-list .ck{width:14px;color:var(--accent);font-weight:700}
+.menu-list .aico{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;border:1px solid var(--line);color:var(--muted);flex:none;transition:.12s}
+.menu-list button:hover .aico{color:var(--text);border-color:var(--muted)}
+.menu-list button[aria-checked=true]{background:color-mix(in srgb,var(--accent) 16%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
+.menu-list button[aria-checked=true] .aico{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 60%,transparent)}
+.menu-list button[aria-checked=true] small{color:var(--text)}
+.menu-list .aico.pic{width:34px;height:34px;padding:0;overflow:hidden;background:var(--panel2)}
+.menu-list .aico img{width:100%;height:100%;object-fit:cover;filter:grayscale(.85) brightness(.8);transition:.12s}
+.menu-list button:hover .aico img{filter:none}
+.menu-list button[aria-checked=true] .aico.pic{background:var(--accent);box-shadow:0 0 0 2px var(--accent),0 0 12px color-mix(in srgb,var(--accent) 65%,transparent)}
+.menu-list button[aria-checked=true] .aico img{filter:none}
+#btnAgents .aico.pic{width:22px;height:22px;border-radius:5px;overflow:hidden;vertical-align:-6px;background:var(--panel2)}
+#btnAgents .aico img{width:100%;height:100%;object-fit:cover}
+#btnAgents .aico{display:inline-flex;vertical-align:-4px;margin-right:6px;color:var(--accent)}
+.menu-list small{margin-left:auto;color:var(--muted);font-size:12px}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+`;
+function setupDataTools({getList, setList, notify}){
+  document.head.append(h('style', {}, DIALOG_CSS));
+  const ta = h('textarea', {placeholder:'Paste lineups JSON here (a whole list, or a single copied lineup)…', spellcheck:'false'});
+  const msg = h('div', {class:'dmsg'});
+  const file = h('input', {type:'file', accept:'.json,application/json,text/plain', hidden:true});
+  const say = (t, cls) => { msg.textContent = t; msg.className = 'dmsg ' + (cls || ''); };
+  function apply(mode){
+    try {
+      const incoming = normalize(JSON.parse(ta.value));
+      if (!incoming.length) throw new Error('no lineups found in that text');
+      const cur = getList();
+      if (mode === 'replace' && cur.length && !confirm(`Replace your ${cur.length} lineup${cur.length === 1 ? '' : 's'} with the ${incoming.length} imported?`)) return;
+      const next = mode === 'replace' ? incoming : mergeLists(cur, incoming);
+      setList(next); dlg.close();
+      notify(mode === 'replace' ? `Imported ${incoming.length} lineup${incoming.length === 1 ? '' : 's'}`
+                                : `Added ${next.length - cur.length} new lineup${next.length - cur.length === 1 ? '' : 's'} (${incoming.length - (next.length - cur.length)} duplicate or near-identical skipped)`);
+    } catch(e){ say('Couldn’t read that: ' + e.message, 'bad'); }
+  }
+  const dlg = h('dialog', {class:'dlg'},
+    h('h2', {}, 'Import lineups'),
+    h('p', {class:'dhint'}, 'Paste JSON or choose a file, then pick what to do with it. Lineups are kept in this browser.'),
+    ta,
+    h('div', {class:'drow'},
+      h('button', {class:'btn sm', type:'button', onclick:async () => {
+        try { ta.value = await navigator.clipboard.readText(); say(ta.value ? 'Pasted from clipboard' : 'Clipboard is empty', ta.value ? 'ok' : 'bad'); }
+        catch(e){ say('Browser blocked clipboard access — press Ctrl/Cmd+V in the box instead', 'bad'); ta.focus(); }
+      }}, 'Paste from clipboard'),
+      h('button', {class:'btn sm', type:'button', onclick:() => file.click()}, 'Choose file…'),
+      msg),
+    h('div', {class:'drow end'},
+      h('button', {class:'btn', type:'button', onclick:() => dlg.close()}, 'Cancel'),
+      h('button', {class:'btn', type:'button', onclick:() => apply('merge')}, 'Add to existing'),
+      h('button', {class:'btn primary', type:'button', onclick:() => apply('replace')}, 'Replace all')),
+    file);
+  file.addEventListener('change', async () => {
+    const f = file.files[0]; if (!f) return;
+    ta.value = await f.text(); say('Loaded ' + f.name, 'ok'); file.value = '';
+  });
+  document.body.append(dlg);
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+  on('btnImport', () => { ta.value = ''; say(''); dlg.showModal(); ta.focus(); });
+  on('btnExport', () => { downloadText(toJSON(getList()), 'lineups.json'); notify('Exported lineups.json'); });
+  on('btnCopy', async () => { const ok = await copyText(toJSON(getList())); notify(ok ? 'All lineups copied to the clipboard' : 'Couldn’t copy — use Export instead', !ok); });
+}
+
+function ytParse(v){
+  v = str(v); if (!v) return null;
+  if (/^[\w-]{11}$/.test(v)) return {id:v, start:0};
+  let u; try { u = new URL(/^https?:\/\//i.test(v) ? v : 'https://' + v); } catch(e){ return null; }
+  const host = u.hostname.replace(/^(www|m)\./,'');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')){
+    if (u.pathname === '/watch') id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/^\/(embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+  }
+  if (!id || !/^[\w-]{11}$/.test(id)) return null;
+  const t = u.searchParams.get('t') || u.searchParams.get('start') || '';
+  let start = 0;
+  if (/^\d+$/.test(t)) start = +t;
+  else { const m = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/); if (m) start = (+m[1]||0)*3600 + (+m[2]||0)*60 + (+m[3]||0); }
+  return {id, start};
+}
+
+/* ---------- state ---------- */
+const state = {apiMaps:[], all:[], maps:[], mapName:null, site:'All', sel:null, source:'published'};
+const nm = l => l.Location || 'Unnamed spot';
+let toastT;
+function toast(msg, err){ const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : ''); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), err ? 5000 : 2200); }
+const mine = () => state.all.filter(l => same(l.Agent, AGENT));
+const onMap = name => mine().filter(l => same(l.Map, name));
+const curMap = () => state.maps.find(m => same(m.name, state.mapName));
+
+/* ---------- loading ---------- */
+async function fetchMaps(){
+  const key = 'vlr-maps-v1';
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 7000);
+    const r = await fetch('https://valorant-api.com/v1/maps', {signal:ctl.signal}); clearTimeout(t);
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    let list = (j.data || []).filter(m => m.displayIcon && m.tacticalDescription);
+    if (!list.length) list = (j.data || []).filter(m => m.displayIcon && !/range/i.test(m.displayName));
+    const maps = list.map(m => ({name:m.displayName, img:m.displayIcon}));
+    try { localStorage.setItem(key, JSON.stringify(maps)); } catch(e){}
+    return maps;
+  } catch(e){
+    try { const c = JSON.parse(localStorage.getItem(key)); if (Array.isArray(c) && c.length) return c; } catch(_){}
+    return FALLBACK_MAPS.map(n => ({name:n, img:''}));
+  }
+}
+async function fetchPublished(){        // optional lineups.json next to this page, used until you save lineups in this browser
+  try { const r = await fetch(DATA_URL, {cache:'no-store'}); if (r.ok) return normalize(await r.json()); } catch(e){}
+  return [];
+}
+
+function buildMaps(){
+  const seen = new Map();
+  state.apiMaps.forEach(m => seen.set(m.name.toLowerCase(), {...m}));
+  mine().forEach(l => { if (l.Map && !seen.has(l.Map.toLowerCase())) seen.set(l.Map.toLowerCase(), {name:l.Map, img:''}); });
+  state.maps = [...seen.values()].sort((a,b) => a.name.localeCompare(b.name));
+}
+
+
+function useData(list){
+  list.forEach((l, i) => { l._i = i; });
+  state.all = list; state.sel = null; state.site = 'All';
+  buildMaps();
+  const want = readHash();
+  let m = want.map && state.maps.find(x => same(x.name, want.map));
+  if (!m) m = state.maps.find(x => onMap(x.name).length) || state.maps[0];
+  state.mapName = m ? m.name : null;
+  if (want.i != null && m){
+    const l = onMap(m.name).find(x => x._i === want.i);
+    if (l) state.sel = l;
+  }
+  renderAll();
+}
+
+/* ---------- hash (shareable links) ---------- */
+function readHash(){
+  try {
+    const p = decodeURIComponent(location.hash.slice(1)).split('/');
+    return {map:p[0] || null, i:p[1] !== undefined && p[1] !== '' ? +p[1] : null};
+  } catch(e){ return {map:null, i:null}; }
+}
+function updateHash(){
+  try { history.replaceState(null, '', '#' + encodeURIComponent(state.mapName || '') + (state.sel ? '/' + state.sel._i : '')); } catch(e){}
+}
+
+/* ---------- actions ---------- */
+function pickMap(name){ state.mapName = name; state.site = 'All'; state.sel = null; renderAll(); updateHash(); }
+function select(l){ state.sel = l; renderStage(); renderDetail(); renderList(); updateHash(); }
+
+/* ---------- render ---------- */
+function renderAll(){
+  const n = mine().length;
+  $('#count').textContent = n + (n === 1 ? ' lineup' : ' lineups') + (state.source === 'local' ? ' · saved in this browser' : (state.all.length ? ' · from lineups.json' : ''));
+  renderMaps(); renderSites(); renderStage(); renderDetail(); renderList();
+}
+
+function renderMaps(){
+  $('#maps').replaceChildren(...state.maps.map(m => {
+    const n = onMap(m.name).length;
+    return h('button', {class:'chip' + (same(m.name, state.mapName) ? ' on' : ''), type:'button', onclick:() => pickMap(m.name)},
+      m.name, n ? h('span', {class:'n'}, String(n)) : null);
+  }));
+}
+
+function sitesOnMap(){
+  return [...new Set(onMap(state.mapName).map(l => l.Site).filter(Boolean))]
+    .sort((a,b) => siteRank(a) - siteRank(b) || a.localeCompare(b));
+}
+
+function renderSites(){
+  const sites = sitesOnMap();
+  const box = $('#sites');
+  if (sites.length < 2){ box.replaceChildren(); return; }
+  box.replaceChildren(...['All', ...sites].map(s =>
+    h('button', {type:'button', class:s === state.site ? 'on' : '', onclick:() => {
+      state.site = s; if (state.sel && s !== 'All' && state.sel.Site !== s) state.sel = null;
+      renderSites(); renderStage(); renderDetail(); renderList(); updateHash();
+    }}, s === 'All' ? 'All sites' : (/^[a-z]$/i.test(s) ? 'Site ' + s.toUpperCase() : s))));
+}
+
+const visible = () => onMap(state.mapName).filter(l => state.site === 'All' || l.Site === state.site);
+
+function setImage(url){
+  const stage = $('#stage'), img = $('#mapImg');
+  if (!url){
+    stage.classList.add('noimg-on'); stage.style.setProperty('--ratio', 1); img.removeAttribute('src'); return;
+  }
+  stage.classList.remove('noimg-on');
+  if (img.getAttribute('src') === url) return;
+  img.classList.add('loading');
+  img.onload = () => { stage.style.setProperty('--ratio', img.naturalWidth / img.naturalHeight || 1); img.classList.remove('loading'); };
+  img.onerror = () => { stage.classList.add('noimg-on'); img.classList.remove('loading'); };
+  img.src = url;
+}
+
+function renderStage(){
+  const m = curMap();
+  setImage(m && m.img);
+  const vis = visible();
+  const box = $('#markers'), lines = $('#lines');
+  box.replaceChildren(...vis.filter(hasPos).map(l =>
+    h('button', {
+      class:'marker' + (l === state.sel ? ' sel' : ''), type:'button',
+      style:`left:${l.X*100}%;top:${l.Y*100}%;--c:${siteColor(l.Site)}`,
+      'aria-label':`${nm(l)}${l.Site ? ' (site ' + l.Site + ')' : ''}`,
+      onclick:e => { e.stopPropagation(); select(l); }
+    }, h('span', {class:'tip'}, nm(l)))));
+  lines.replaceChildren();
+  const s = state.sel;
+  if (s && vis.includes(s) && s.OriginX != null && s.OriginY != null){
+    box.append(h('div', {class:'origin', style:`left:${s.OriginX*100}%;top:${s.OriginY*100}%`, title:'Start position'}, h('span', {class:'tip'}, 'START')));
+    if (hasPos(s)){
+      const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      ln.setAttribute('class', 'trail');
+      ln.setAttribute('x1', s.OriginX*100); ln.setAttribute('y1', s.OriginY*100);
+      ln.setAttribute('x2', s.X*100); ln.setAttribute('y2', s.Y*100);
+      lines.append(ln);
+    }
+  }
+  const sites = sitesOnMap();
+  $('#legend').replaceChildren(
+    ...sites.map(s => h('span', {style:`--c:${siteColor(s)}`}, h('i'), /^[a-z]$/i.test(s) ? 'Site ' + s.toUpperCase() : s)),
+    h('span', {}, h('b', {class:'sq'}), 'Start position (shown when selected)'));
+}
+
+function videoEl(l){
+  if (!l.Video) return h('div', {class:'video novideo'}, 'No video added yet');
+  const y = ytParse(l.Video);
+  if (!y) return h('div', {class:'video novideo'}, 'Couldn’t read this video link: ' + l.Video);
+  const watch = 'https://www.youtube.com/watch?v=' + y.id + (y.start ? '&t=' + y.start + 's' : '');
+  // YouTube refuses to play embeds on pages opened from a file (error 153: no referrer), so don't show a broken player there.
+  if (location.protocol === 'file:'){
+    return h('div', {class:'video novideo'}, h('div', {},
+      h('p', {style:'margin:0 0 10px'}, 'YouTube won’t play embedded videos on a page opened straight from a file (error 153).'),
+      h('p', {style:'margin:0 0 12px;font-size:13px'}, 'Open this page from GitHub Pages or a local server and it will play here.'),
+      h('a', {class:'btn', href:watch, target:'_blank', rel:'noopener', style:'text-decoration:none;display:inline-block'}, 'Watch on YouTube ↗')));
+  }
+  const q = new URLSearchParams({rel:'0', modestbranding:'1', playsinline:'1', origin:location.origin, widget_referrer:location.origin + location.pathname});
+  if (y.start) q.set('start', y.start);
+  return h('div', {class:'video'}, h('iframe', {
+    src:`https://www.youtube.com/embed/${y.id}?${q}`, title:nm(l) + ' lineup video', loading:'lazy', allowfullscreen:true,
+    referrerpolicy:'strict-origin-when-cross-origin',
+    allow:'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share'
+  }));
+}
+
+function zoomEl(l){
+  const m = curMap();
+  if (!m || !m.img || l.OriginX == null || l.OriginY == null) return null;
+  const Z = 4, c = v => Math.min(100, Math.max(0, (v*Z - .5) / (Z-1) * 100));
+  const px = c(l.OriginX), py = c(l.OriginY);
+  const at = (x,y) => [ (x*Z - px*(Z-1)/100) * 100, (y*Z - py*(Z-1)/100) * 100 ];
+  const [ox,oy] = at(l.OriginX, l.OriginY);
+  const kids = [h('span', {class:'cap'}, 'Start — close-up'), h('i', {class:'z zo', style:`left:${ox}%;top:${oy}%`})];
+  if (hasPos(l)){ const [lx,ly] = at(l.X, l.Y); if (lx > 0 && lx < 100 && ly > 0 && ly < 100) kids.push(h('i', {class:'z zl', style:`left:${lx}%;top:${ly}%;--c:${siteColor(l.Site)}`})); }
+  return h('div', {class:'zoom', style:`background-image:url("${m.img}");background-size:${Z*100}% ${Z*100}%;background-position:${px}% ${py}%`}, kids);
+}
+
+function clockEl(l, wait){
+  const rows = SPIKE_CUES.map(c => ({t:c.t, label:c.label}));
+  rows.push({t:wait, label:'FIRE ' + abilityName() + ' — ' + cueText(wait), fire:true});
+  rows.push({t:wait + l.Duration, label:abilityName() + (BURN ? ' lands, starts burning' : ' lands and bursts')});
+  if (BURN) rows.push({t:wait + l.Duration + BURN, label:abilityName() + ' ends'});
+  rows.sort((a,b) => a.t - b.t || (b.fire ? 1 : 0) - (a.fire ? 1 : 0));
+  return h('div', {class:'clock'}, h('div', {class:'k'}, 'Spike clock (seconds after plant)'),
+    ...rows.map(r => h('div', {class:'cr' + (r.fire ? ' fire' : '')}, h('span', {class:'t'}, fmt(r.t) + 's'), h('span', {}, r.label))));
+}
+
+function renderDetail(){
+  const box = $('#detail'), l = state.sel;
+  if (!l){
+    const n = visible().length;
+    box.replaceChildren(h('h2', {}, 'Lineup'),
+      h('p', {class:'empty'}, n ? 'Pick a circle on the map to see the video, burn time, start position and how long to wait before firing.'
+                               : 'No lineups on this map yet.'));
+    return;
+  }
+  const y = ytParse(l.Video);
+  const wait = waitFor(l), waitHalf = waitFor(l, DEFUSE / 2);
+  const seg = (cls, v, label, min) => h('div', {class:cls, style:`flex:${Math.max(v, .01)} 1 0;min-width:${min}px`, title:label}, label);
+  const tl = wait == null ? null : h('div', {}, h('div', {class:'tl'},
+      seg('tl-wait', wait, `Wait ${fmt(wait)}s`, 56),
+      seg('tl-air', l.Duration, `Air ${fmt(l.Duration)}s`, 50),
+      BURN ? seg('tl-burn', BURN, `Burn ${fmt(BURN)}s`, 56) : null,
+      seg('tl-def', DEFUSE, `Defuse ${DEFUSE}s`, 56)),
+    clockEl(l, wait),
+    h('div', {class:'formula'}, `${SPIKE}s spike − ${DEFUSE}s defuse − (${fmt(l.Duration)}s air${BURN ? ` + ${fmt(BURN)}s burn` : ''}) = ${fmt(SPIKE - DEFUSE - l.Duration - BURN)}s after plant`));
+  box.replaceChildren(
+    h('div', {class:'badges'},
+      l.Site ? h('span', {class:'badge site', style:`--c:${siteColor(l.Site)}`}, /^[a-z]$/i.test(l.Site) ? 'Site ' + l.Site.toUpperCase() : l.Site) : null,
+      h('span', {class:'badge'}, l.Map), h('span', {class:'badge'}, l.Agent)),
+    h('h2', {class:'title'}, nm(l)),
+    videoEl(l),
+    y ? h('div', {class:'yt'}, 'Video not loading? ', h('a', {href:'https://www.youtube.com/watch?v=' + y.id + (y.start ? '&t=' + y.start + 's' : ''), target:'_blank', rel:'noopener'}, 'Open on YouTube ↗')) : h('div', {class:'yt'}),
+    h('div', {class:'stats'},
+      h('div', {class:'stat'}, h('div', {class:'k'}, 'Wait before firing'), h('div', {class:'v'}, wait == null ? '—' : fmt(wait) + 's'),
+        h('small', {}, wait == null ? 'add the air time' : 'after plant · assuming not halved'),
+        wait == null ? null : h('small', {class:'cue'}, '🔊 ' + cueText(wait)),
+        wait == null ? null : h('small', {}, `if halved: ${fmt(waitHalf)}s · ${cueText(waitHalf)}`)),
+      h('div', {class:'stat'}, h('div', {class:'k'}, 'Duration (air time)'), h('div', {class:'v'}, l.Duration == null ? '—' : fmt(l.Duration) + 's'), h('small', {}, 'fire → lands' + (BURN ? ' · then burns ' + fmt(BURN) + 's' : ''))),
+      h('div', {class:'stat wide'}, h('div', {class:'k'}, 'Starting position'), h('div', {class:'v txt'}, l.Note || (l.OriginX != null ? 'Marked on the map (white diamond)' : '—')))),
+    zoomEl(l), tl);
+}
+
+function renderList(){
+  const box = $('#list'), vis = visible();
+  const head = h('h2', {}, `All lineups — ${state.mapName || ''}`);
+  if (!vis.length){ box.replaceChildren(head, h('p', {class:'empty'}, 'Nothing here yet.')); return; }
+  const groups = new Map();
+  vis.slice().sort((a,b) => siteRank(a.Site) - siteRank(b.Site) || a.Site.localeCompare(b.Site) || nm(a).localeCompare(nm(b)))
+    .forEach(l => { const k = l.Site || 'Other'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(l); });
+  const out = [head];
+  for (const [site, items] of groups){
+    out.push(h('h3', {}, /^[a-z]$/i.test(site) ? 'Site ' + site.toUpperCase() : site));
+    items.forEach(l => out.push(h('button', {
+      type:'button', class:'item' + (l === state.sel ? ' sel' : ''), style:`--c:${siteColor(l.Site)}`, onclick:() => select(l)
+    }, h('span', {class:'dot'}), nm(l),
+       h('span', {class:'meta'}, hasPos(l) ? (waitFor(l) != null ? 'wait ' + fmt(waitFor(l)) + 's' : '') : 'no map position'))));
+  }
+  box.replaceChildren(...out);
+}
+
+/* ---------- empty-map click clears selection ---------- */
+$('#stage').addEventListener('click', () => { if (state.sel){ state.sel = null; renderStage(); renderDetail(); renderList(); updateHash(); } });
+
+/* ---------- import / export / copy ---------- */
+setupDataTools({
+  getList: () => state.all,
+  setList: list => { if (!saveStored(list)) toast('Browser storage is blocked — export to keep these', true); state.source = 'local'; useData(list); },
+  notify: toast
+});
+function afterAgentChange(){
+  state.sel = null; state.site = 'All';
+  if (!onMap(state.mapName).length){ const m = state.maps.find(x => onMap(x.name).length); if (m) state.mapName = m.name; }
+  renderAll(); updateHash();
+}
+setupAgentMenu(afterAgentChange);
+// edits made in the editor (another tab) show up here straight away
+window.addEventListener('storage', e => {
+  if (e.key === AGENT_KEY){ chooseAgent(getAgent()); afterAgentChange(); return; }
+  if (e.key !== STORE_KEY && e.key !== null) return;
+  const l = loadStored();
+  if (l){ state.source = 'local'; useData(l); } else location.reload();
+});
+
+/* ---------- go ---------- */
+(async function init(){
+  const [maps, stored] = await Promise.all([fetchMaps(), Promise.resolve(loadStored())]);
+  state.apiMaps = maps;
+  if (stored){ state.source = 'local'; useData(stored); }
+  else { state.source = 'published'; useData(await fetchPublished()); }
+})();
+window.addEventListener('hashchange', () => {
+  const w = readHash(); if (!w.map || !state.maps.length) return;
+  const m = state.maps.find(x => same(x.name, w.map)); if (!m) return;
+  state.mapName = m.name; state.site = 'All';
+  state.sel = w.i != null ? (onMap(m.name).find(x => x._i === w.i) || null) : null;
+  renderAll();
+});
+})();
+</script>
+</body>
+</html>
