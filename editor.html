@@ -54,6 +54,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .seg button.on{color:#fff;border-color:var(--accent);background:#2b2430}
 
 .stage{
+  container-type:inline-size;
   position:relative;width:100%;max-width:calc(80vh * var(--ratio,1));aspect-ratio:var(--ratio,1);
   margin:10px auto 4px;border-radius:8px;cursor:crosshair;touch-action:none;
   background:
@@ -73,14 +74,14 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .trail{stroke:#fff;stroke-width:2;stroke-dasharray:6 6;opacity:.85;vector-effect:non-scaling-stroke}
 
 .marker{
-  position:absolute;width:clamp(20px,4%,34px);aspect-ratio:1;transform:translate(-50%,-50%);
-  border-radius:50%;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 28%,transparent);
+  position:absolute;width:4%;width:max(16px,4cqw);aspect-ratio:1;transform:translate(-50%,-50%);
+  border-radius:50%;border:2px solid var(--c);border-width:max(1.5px,.27cqw);background:color-mix(in srgb,var(--c) 28%,transparent);
   padding:0;cursor:grab;touch-action:none;transition:background .15s;
 }
 .marker:active{cursor:grabbing}
-.marker::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--c)}
+.marker::after{content:"";position:absolute;left:50%;top:50%;width:20%;height:20%;margin:-10% 0 0 -10%;border-radius:50%;background:var(--c)}
 .marker:hover,.marker:focus-visible{background:color-mix(in srgb,var(--c) 48%,transparent);z-index:5;outline:none}
-.marker.sel{z-index:6;background:color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 40%,transparent)}
+.marker.sel{z-index:6;background:color-mix(in srgb,var(--c) 55%,transparent);box-shadow:0 0 0 max(3px,.5cqw) color-mix(in srgb,var(--c) 40%,transparent)}
 .tip{
   position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;
   background:#0b121a;border:1px solid var(--line);color:var(--text);padding:3px 8px;font-size:12px;border-radius:4px;
@@ -88,7 +89,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 }
 .marker:hover .tip,.marker:focus-visible .tip,.marker.sel .tip{opacity:1}
 .origin{
-  position:absolute;width:18px;height:18px;transform:translate(-50%,-50%) rotate(45deg);
+  position:absolute;width:max(12px,2.4cqw);height:max(12px,2.4cqw);transform:translate(-50%,-50%) rotate(45deg);
   background:#fff;border:2px solid #0b121a;box-shadow:0 0 0 2px rgba(255,255,255,.35);cursor:grab;touch-action:none;z-index:7;padding:0
 }
 .origin .tip{transform:translateX(-50%) rotate(-45deg);bottom:calc(100% + 12px)}
@@ -728,9 +729,9 @@ function renderForm(){
   const calcBox = h('div', {class:'calc'});
   const updateCalc = () => {
     const w = waitFor(l);
-    calcBox.replaceChildren(h('b', {}, w == null ? '—' : fmt(w) + 's'),
+    calcBox.replaceChildren(...[h('b', {}, w == null ? '—' : fmt(w) + 's'),
       h('small', {}, w == null ? 'enter the air time' : `auto · ${SPIKE} − ${DEFUSE} − (${fmt(l.Duration)} + ${BURN}) · not halved`),
-      w == null ? null : h('small', {style:'color:#ffb347'}, '🔊 ' + cueText(w)));
+      w == null ? null : h('small', {style:'color:#ffb347'}, '🔊 ' + cueText(w))].filter(Boolean));
   };
   const durInput = number('Duration'); durInput.addEventListener('input', updateCalc);
   const agentSel = h('select', {}, ...Object.keys(AGENTS).map(a => h('option', {value:a, selected:same(a, l.Agent)}, a)));
@@ -829,6 +830,108 @@ async function fetchMaps(){
     return FALLBACK_MAPS.map(n => ({name:n, img:''}));
   }
 }
+
+/* ---------- map zoom: + / − buttons, Ctrl+wheel (or trackpad pinch), keys + - 0, drag to pan ---------- */
+(function setupZoom(){
+  const stage = $('#stage'), head = document.querySelector('.stage-head'), img = $('#mapImg');
+  if (!stage || !head) return;
+  const wrap = h('div', {class:'vpwrap'}), vp = h('div', {class:'vp', id:'vp', tabindex:'-1'});
+  stage.parentNode.insertBefore(wrap, stage); wrap.append(vp); vp.append(stage);
+  const armed = $('#armed'); if (armed) wrap.append(armed);
+  document.head.append(h('style', {}, `
+.vpwrap{position:relative}
+.vp{position:relative;width:100%;max-width:calc(78vh * var(--ratio,1));aspect-ratio:var(--ratio,1);margin:10px auto 4px;border-radius:8px;overflow:auto;scrollbar-width:thin;background:#0b131b;overscroll-behavior:contain}
+.vp .stage{margin:0;max-width:none;width:calc(var(--z,1) * 100%);border-radius:0}
+.vp.zoomed{cursor:grab}.vp.panning{cursor:grabbing;user-select:none}
+.vpwrap .armed{top:20px}
+.zoomctl{display:inline-flex;align-items:center;gap:4px}
+.zoomctl button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;min-width:30px;padding:3px 8px;font:inherit;cursor:pointer}
+.zoomctl button:hover:not(:disabled){border-color:var(--accent)}
+.zoomctl button:disabled{opacity:.45;cursor:default}
+.zoomctl .zv{min-width:46px;text-align:center;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}`));
+  const MIN = 1, MAX = 6;
+  let z = 1;
+  const bOut = h('button', {type:'button', title:'Zoom out (−)', 'aria-label':'Zoom out'}, '−');
+  const bIn  = h('button', {type:'button', title:'Zoom in (+)', 'aria-label':'Zoom in'}, '+');
+  const bReset = h('button', {type:'button', title:'Reset zoom (0)', 'aria-label':'Reset zoom'}, '⟲');
+  const lab = h('span', {class:'zv'}, '100%');
+  head.append(h('div', {class:'zoomctl', role:'group', 'aria-label':'Map zoom'}, bOut, lab, bIn, bReset));
+
+  function setZoom(nz, fx = .5, fy = .5){            // fx, fy: the point (0–1 of the visible area) that stays put
+    nz = Math.min(MAX, Math.max(MIN, nz));
+    if (Math.abs(nz - z) < 1e-4) return;
+    const w0 = stage.offsetWidth, h0 = stage.offsetHeight;
+    const px = (vp.scrollLeft + fx * vp.clientWidth) / w0, py = (vp.scrollTop + fy * vp.clientHeight) / h0;
+    z = nz; stage.style.setProperty('--z', z);
+    vp.scrollLeft = px * stage.offsetWidth - fx * vp.clientWidth;
+    vp.scrollTop  = py * stage.offsetHeight - fy * vp.clientHeight;
+    sync();
+  }
+  function sync(){
+    lab.textContent = Math.round(z * 100) + '%';
+    bOut.disabled = z <= MIN + 1e-4; bIn.disabled = z >= MAX - 1e-4; bReset.disabled = z <= MIN + 1e-4;
+    vp.classList.toggle('zoomed', z > 1 + 1e-4);
+  }
+  bIn.addEventListener('click', () => setZoom(z * 1.25));
+  bOut.addEventListener('click', () => setZoom(z / 1.25));
+  bReset.addEventListener('click', () => { setZoom(1); vp.scrollTo(0, 0); });
+  vp.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;            // plain wheel keeps scrolling the page
+    e.preventDefault();
+    const r = vp.getBoundingClientRect();
+    setZoom(z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+  }, {passive:false});
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target; if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (e.key === '+' || e.key === '=') { setZoom(z * 1.25); e.preventDefault(); }
+    else if (e.key === '-' || e.key === '_') { setZoom(z / 1.25); e.preventDefault(); }
+    else if (e.key === '0') { setZoom(1); vp.scrollTo(0, 0); }
+  });
+
+  /* drag the map to pan (middle button anywhere, or left button on empty map while zoomed) */
+  let pan = null, swallow = false;
+  vp.addEventListener('pointerdown', e => {
+    const onMarker = e.target.closest && e.target.closest('.marker, .origin');
+    if (!(e.button === 1 || (e.button === 0 && z > 1 + 1e-4 && !onMarker))) return;
+    pan = {x:e.clientX, y:e.clientY, sl:vp.scrollLeft, st:vp.scrollTop, moved:false, id:e.pointerId, mid:e.button === 1};
+    if (pan.mid) e.preventDefault();
+  });
+  window.addEventListener('pointermove', e => {
+    if (!pan || e.pointerId !== pan.id) return;
+    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+    if (!pan.moved && Math.hypot(dx, dy) < 5) return;
+    if (!pan.moved){ pan.moved = true; vp.classList.add('panning'); try { vp.setPointerCapture(e.pointerId); } catch(_){} }
+    vp.scrollLeft = pan.sl - dx; vp.scrollTop = pan.st - dy;
+  });
+  const endPan = e => {
+    if (!pan || (e && e.pointerId !== pan.id)) return;
+    if (pan.moved){ swallow = true; setTimeout(() => { swallow = false; }, 0); }
+    vp.classList.remove('panning'); pan = null;
+  };
+  window.addEventListener('pointerup', endPan); window.addEventListener('pointercancel', endPan);
+  vp.addEventListener('click', e => { if (swallow){ e.stopPropagation(); e.preventDefault(); swallow = false; } }, true);
+  vp.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
+
+  /* keep the --ratio the page sets on #stage in step on the viewport; reset zoom when the map changes */
+  const copyRatio = () => { const r = stage.style.getPropertyValue('--ratio'); if (r) vp.style.setProperty('--ratio', r); };
+  new MutationObserver(copyRatio).observe(stage, {attributes:true, attributeFilter:['style']}); copyRatio();
+  let lastSrc = img.getAttribute('src');
+  new MutationObserver(() => { const s = img.getAttribute('src'); if (s !== lastSrc){ lastSrc = s; z = 1; stage.style.setProperty('--z', 1); vp.scrollTo(0, 0); sync(); } })
+    .observe(img, {attributes:true, attributeFilter:['src']});
+
+  /* when something gets selected while zoomed in, scroll it into view (only if it is off screen) */
+  new MutationObserver(() => {
+    if (z <= 1 + 1e-4 || pan) return;
+    const el = document.querySelector('#markers .marker.sel') || document.querySelector('#markers .origin'); if (!el) return;
+    const a = el.getBoundingClientRect(), r = vp.getBoundingClientRect(), m = 30;
+    if (a.left >= r.left + m && a.right <= r.right - m && a.top >= r.top + m && a.bottom <= r.bottom - m) return;
+    vp.scrollLeft += (a.left + a.width / 2) - (r.left + r.width / 2);
+    vp.scrollTop  += (a.top + a.height / 2) - (r.top + r.height / 2);
+  }).observe($('#markers'), {childList:true, subtree:true, attributes:true, attributeFilter:['class']});
+  sync();
+})();
 
 /* ---------- go ---------- */
 (async function init(){

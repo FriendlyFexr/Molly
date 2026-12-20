@@ -1,0 +1,23 @@
+# Changelog
+
+Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
+Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
+Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
+
+(ALPHA v0.11.2 | 20/12/26) Fixed the molly circle (and START marker) changing size: they now scale with the map, so zooming or resizing keeps the same proportions.
+(ALPHA v0.11.1 | 20/12/26) Fixed a stray "null" showing in the editor's wait box when no air time is entered.
+(ALPHA v0.11.0 | 20/12/26) Added map zoom to the viewer and editor: +/− buttons, Ctrl+wheel or pinch, keys + - 0, and drag to pan.
+(ALPHA v0.10.0 | 20/12/26) Added this changelog and version tracking, and autosync.py now uses the newest changelog line as the commit message.
+(ALPHA v0.9.1 | 20/12/26) Filled in the Supabase URL, key and owner email in uploads.html and the setup SQL.
+(ALPHA v0.9.0 | 20/12/26) Importing, adding from a pack or posting a pack now skips lineups that are near-identical to existing ones (landing spot, start spot and air time).
+(ALPHA v0.8.1 | 20/12/26) Agent dropdown now shows the in-game agent headshots, with simple icons as a fallback.
+(ALPHA v0.8.0 | 20/12/26) Added icons to the Agents dropdown; the selected agent is highlighted.
+(ALPHA v0.7.0 | 20/12/26) Added accounts for uploading packs: unique usernames, password rules, only FriendlyFexr reserved.
+(ALPHA v0.6.0 | 20/12/26) Added uploads.html: post packs of lineups, unpack them, download one lineup at a time, Fexr Verified filter; editor has an Upload button.
+(ALPHA v0.5.0 | 20/12/26) Added a sticky toolbar and an Agents dropdown (Brimstone, Viper, Phoenix, Raze, Killjoy).
+(ALPHA v0.4.0 | 20/12/26) Lineups are now saved in the browser with import, export, copy and paste; the editor is reachable from the viewer.
+(ALPHA v0.3.0 | 20/12/26) Added spike cue labels (beeps speeding up, white sphere) showing when to fire.
+(ALPHA v0.2.1 | 20/12/26) Fixed YouTube embed error 153.
+(ALPHA v0.2.0 | 20/12/26) Wait time is now calculated from the spike timer, defuse time and air time plus burn; Duration counts air time only.
+(ALPHA v0.1.1 | 20/12/26) Location and Origin are now X,Y points on the map image.
+(ALPHA v0.1.0 | 20/12/26) First version: map viewer with molly lineups, editor and lineups.json.
