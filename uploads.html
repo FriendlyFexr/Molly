@@ -365,11 +365,11 @@ async function copyText(text){
 
 /* ===== agents: which ability's lineups are shown (burn = seconds the effect lasts after landing; edit if the game changes) ===== */
 const AGENTS = {
-  Brimstone:{ability:'Incendiary',   burn:7},
-  Viper:    {ability:'Snake Bite',   burn:8},
-  Phoenix:  {ability:'Hot Hands',    burn:4},
-  Raze:     {ability:'Paint Shells', burn:0},    // bursts on impact, no lingering area
-  Killjoy:  {ability:'Nanoswarm',    burn:4.5}
+  Brimstone:{ability:'Incendiary',   burn:7,   radius:4.5},   // radius in metres (guides list 4.5; one says ~5)
+  Viper:    {ability:'Snake Bite',   burn:8,   radius:4.5},
+  Phoenix:  {ability:'Hot Hands',    burn:4,   radius:4.5},   // radius not verified, edit if needed
+  Raze:     {ability:'Paint Shells', burn:0,   radius:4.5},    // bursts on impact, no lingering area
+  Killjoy:  {ability:'Nanoswarm',    burn:4.5, radius:4.5}
 };
 const AGENT_ICONS = {   // simple original glyphs (flame, wave, spark, burst, swarm), not game artwork
   Brimstone:'<path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.4 1 2 2 2-.6-3 .2-5.8 1-8z"/>',
@@ -913,5 +913,7 @@ $('#ownerLink').addEventListener('click', async () => {
 })();
 })();
 </script>
+<style>.ver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
+<div class="ver" id="ver">ALPHA v0.13.000</div>
 </body>
 </html>
