@@ -4,6 +4,7 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.13.1 | 21/12/26) Fixed verified packs showing squashed in the bottom-left corner of the packs page (the version marker's CSS clashed with the verified-pack style).
 (ALPHA v0.13.0 | 21/12/26) Added a tiny version marker (e.g. ALPHA v0.13.000) at the bottom-left of the viewer, editor and packs pages.
 (ALPHA v0.12.1 | 21/12/26) Fixed molly circle size being too small: it now shows the real 4.5 m ability radius using each map's own scale (about 5.3% of the map width on Bind up to 7.0% on Split). Radius is set per agent in AGENTS.
 (ALPHA v0.12.0 | 21/12/26) Authors can now update their own packs: swap lineups for newer versions from their library, add or remove lineups. Any edit removes the Fexr Verified tag until it is re-checked (enforced by the database).
