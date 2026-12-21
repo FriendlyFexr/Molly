@@ -6,21 +6,35 @@
 <title>Brimstone Lineups</title>
 <style>
 :root{
-  --bg:#0f1923; --panel:#162330; --panel2:#1d2f3f; --line:#2c4458;
+  /* --tint is set per map (see MAP_TINT); the theme colours below are the base colours nudged towards it */
+  --tint:#6f8396;
+  --bg:color-mix(in srgb,#0f1923 91%,var(--tint)); --panel:color-mix(in srgb,#162330 89%,var(--tint));
+  --panel2:color-mix(in srgb,#1d2f3f 87%,var(--tint)); --line:color-mix(in srgb,#2c4458 82%,var(--tint));
   --text:#ece8e1; --muted:#8fa1b0; --accent:#ff4655;
   color-scheme:dark;
+  transition:--tint 1.6s ease;
 }
+@property --tint{syntax:'<color>';inherits:true;initial-value:#6f8396}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{
-  background:radial-gradient(1200px 600px at 10% -10%,#1b2d3d 0,transparent 60%),var(--bg);
+  background:radial-gradient(1200px 600px at 10% -10%,color-mix(in srgb,#1b2d3d 78%,var(--tint)) 0,transparent 60%),var(--bg);
   color:var(--text); min-height:100vh;
   font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
 }
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+/* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
+.mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;will-change:transform,opacity;animation:mbDrift 52s ease-in-out infinite alternate}
+.mapbg .mb:nth-child(2){animation-duration:67s;animation-direction:alternate-reverse}
+.mapbg .mb.on{opacity:.27}
+.mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
+@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.12) translate3d(1.6%,1.1%,0) rotate(.4deg)}}
+@media (prefers-reduced-motion:reduce){.mapbg .mb{animation:none}}
+#btnSound.off{opacity:.55}
 .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
 
-.top{position:sticky;top:0;z-index:40;background:rgba(15,25,35,.93);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .topin{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px}
 .brand .mark{width:12px;height:12px;background:var(--accent);transform:rotate(45deg)}
@@ -44,7 +58,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
 @media(max-width:900px){.grid{grid-template-columns:1fr}}
 .side{display:grid;gap:16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card{background:color-mix(in srgb,var(--panel) 90%,transparent);border:1px solid var(--line);border-radius:10px;padding:14px}
 .card h2{font-size:15px;color:var(--muted);margin-bottom:10px}
 
 .stage-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;min-height:34px}
@@ -143,10 +157,12 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 </style>
 </head>
 <body>
+  <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div></div>
   <header class="top"><div class="topin">
     <div class="brand"><span class="mark"></span><h1><span id="agentTitle">Brimstone</span> <em>Lineups</em></h1></div>
     <div class="actions">
       <span id="count"></span>
+      <button class="btn sm" id="btnSound" type="button" title="Map music on/off" aria-pressed="true">🔊</button>
       <div class="menu"><button class="btn sm" id="btnAgents" type="button" aria-haspopup="true" aria-expanded="false" title="Choose an agent">Agents ▾</button><div class="menu-list" id="agentList" role="menu" hidden></div></div>
       <button class="btn sm" id="btnImport" type="button" title="Import lineups from a file or pasted JSON">Import…</button>
       <button class="btn sm" id="btnExport" type="button" title="Download lineups.json">Export</button>
@@ -191,7 +207,7 @@ const DATA_URL = 'lineups.json';
 /* ---- timing rules (edit here if the game changes) ---- */
 const SPIKE  = 45;   // seconds from plant to detonation
 const DEFUSE = 7;    // seconds for a full defuse
-let BURN = 7;    // how long the molly burns after it lands (Duration in lineups.json = air time only)
+let BURN = 7;    // how long the molly burns after it lands (Duration in lineups.json = air time only: fired → first frame of the explosion)
 // Earliest moment to fire so the molly is extinguished exactly when a full defuse can no longer finish:
 //   wait = SPIKE - DEFUSE - (air time + BURN)
 const waitFor = (l, defuse = DEFUSE) => l.Duration == null ? null : Math.max(0, SPIKE - defuse - (l.Duration + BURN));
@@ -554,6 +570,7 @@ function select(l){ state.sel = l; renderStage(); renderDetail(); renderList(); 
 
 /* ---------- render ---------- */
 function renderAll(){
+  applyMapAmbience(state.mapName);
   const n = mine().length;
   $('#count').textContent = n + (n === 1 ? ' lineup' : ' lineups') + (state.source === 'local' ? ' · saved in this browser' : (state.all.length ? ' · from lineups.json' : ''));
   renderMaps(); renderSites(); renderStage(); renderDetail(); renderList();
@@ -715,7 +732,7 @@ function renderDetail(){
         h('small', {}, wait == null ? 'add the air time' : 'after plant · assuming not halved'),
         wait == null ? null : h('small', {class:'cue'}, '🔊 ' + cueText(wait)),
         wait == null ? null : h('small', {}, `if halved: ${fmt(waitHalf)}s · ${cueText(waitHalf)}`)),
-      h('div', {class:'stat'}, h('div', {class:'k'}, 'Duration (air time)'), h('div', {class:'v'}, l.Duration == null ? '—' : fmt(l.Duration) + 's'), h('small', {}, 'fire → lands' + (BURN ? ' · then burns ' + fmt(BURN) + 's' : ''))),
+      h('div', {class:'stat'}, h('div', {class:'k'}, 'Duration (air time)'), h('div', {class:'v'}, l.Duration == null ? '—' : fmt(l.Duration) + 's'), h('small', {}, 'fired → first frame of explosion' + (BURN ? ' · then burns ' + fmt(BURN) + 's' : ''))),
       h('div', {class:'stat wide'}, h('div', {class:'k'}, 'Starting position'), h('div', {class:'v txt'}, l.Note || (l.OriginX != null ? 'Marked on the map (white diamond)' : '—')))),
     zoomEl(l), tl);
 }
@@ -863,6 +880,161 @@ window.addEventListener('storage', e => {
   sync();
 })();
 
+/* ===== map ambience (viewer only): faint map background, per-map tint and quiet music =====
+   Files live in MapAssets/: <Map>.png (background), <Map> Intro.wav (optional, plays once) and <Map> Loop.wav (then repeats forever).
+   Names are case-sensitive on GitHub Pages. With no intro file the loop simply starts straight away. */
+const MAP_TINT = {Ascent:'#d9b04a', Bind:'#d9763a', Haven:'#4faa6a', Split:'#d94a74', Icebox:'#5ab8e8', Breeze:'#3f8fe8', Fracture:'#a8b83a',
+                  Pearl:'#35b59a', Lotus:'#cf5aa0', Sunset:'#e8825a', Abyss:'#4a5fe0', Corrode:'#9050d8', Summit:'#2fd0d8'};
+const AMB = {dir:'MapAssets/', vol:0.18, fadeIn:2200, fadeOut:1500, key:'brimstoneLineups.sound'};
+let ambMap = null, ambTrack = null, ambPending = false, ambBgTok = 0, ambLayer = 0, ambCtx = null;
+const ambBufs = new Map();
+let ambOn = true; try { ambOn = localStorage.getItem(AMB.key) !== 'off'; } catch(e){}
+const ambFile = (name, ext, kind) => AMB.dir + encodeURIComponent(name + (kind ? ' ' + kind : '')) + '.' + ext;
+
+/* Web Audio gives a gapless hand-over from intro to loop; a plain <audio> fallback covers pages opened straight from disk */
+function ambContext(){
+  if (ambCtx === null){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    ambCtx = AC ? new AC() : false;
+    if (ambCtx) ambCtx.onstatechange = () => { if (ambCtx.state === 'running') ambPending = false; };
+  }
+  return ambCtx;
+}
+function ambBuffer(name, kind){            // resolves to an AudioBuffer, null if the file doesn't exist, rejects if loading is impossible
+  const key = name + '|' + kind;
+  if (!ambBufs.has(key)){
+    if (ambBufs.size > 5) ambBufs.delete(ambBufs.keys().next().value);
+    const p = fetch(ambFile(name, 'wav', kind)).then(r => r.ok ? r.arrayBuffer() : null)
+      .then(buf => buf ? new Promise((ok, no) => ambContext().decodeAudioData(buf, ok, no)) : null);
+    p.catch(() => ambBufs.delete(key));
+    ambBufs.set(key, p);
+  }
+  return ambBufs.get(key);
+}
+function ambNewTrack(name){
+  const tr = {name, dead:false, gain:null, srcs:[], els:[], cur:null, v:0, _f:0, hideT:0};
+  tr.fade = (to, ms, done) => {
+    if (tr.gain){
+      const p = tr.gain.gain, now = ambCtx.currentTime;
+      p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.linearRampToValueAtTime(to, now + ms / 1000);
+      clearTimeout(tr._t); if (done) tr._t = setTimeout(done, ms + 40);
+    } else {
+      clearInterval(tr._f);
+      const from = tr.v, t0 = performance.now();
+      tr._f = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        tr.v = Math.max(0, Math.min(1, from + (to - from) * k));
+        tr.els.forEach(a => { a.volume = tr.v; });
+        if (k >= 1){ clearInterval(tr._f); if (done) done(); }
+      }, 40);
+    }
+  };
+  tr.kill = () => {
+    clearInterval(tr._f); clearInterval(tr._h); clearTimeout(tr._t); clearTimeout(tr.hideT);
+    tr.srcs.forEach(s => { try { s.stop(); } catch(e){} });
+    if (tr.gain) try { tr.gain.disconnect(); } catch(e){}
+    tr.els.forEach(a => { a.pause(); a.removeAttribute('src'); a.load(); });
+  };
+  tr.end = () => { tr.dead = true; tr.fade(0, AMB.fadeOut, tr.kill); };
+  return tr;
+}
+function ambPlayWeb(name, tr){
+  const c = ambContext();
+  return Promise.all([ambBuffer(name, 'Intro'), ambBuffer(name, 'Loop')]).then(([intro, loop]) => {
+    if (tr.dead || (!intro && !loop)) return;
+    const g = c.createGain(); g.gain.value = 0; g.connect(c.destination);
+    let at = c.currentTime + 0.08;
+    const mk = (buf, lp) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = lp; s.connect(g); s.start(at); tr.srcs.push(s); };
+    if (intro){ mk(intro, false); at += intro.duration; }
+    if (loop) mk(loop, true);
+    tr.gain = g; tr.fade(AMB.vol, AMB.fadeIn);
+    const bt = document.getElementById('btnSound'); if (bt) bt.title = 'Map music on/off';
+  });
+}
+function ambPlayHtml(name, tr){
+  /* basic player (used when the page is opened from disk). The loop is kept as two copies that take turns: each copy rewinds
+     the moment it finishes, so it is ready (no seek) when its turn comes, and the next copy is started a little BEFORE the
+     current one ends, by the start-up delay measured on this computer, so the hand-over overlaps instead of leaving a pause */
+  const mk = kind => { const a = new Audio(); a.preload = 'auto'; a.volume = tr.v; a.src = ambFile(name, 'wav', kind); tr.els.push(a); return a; };
+  const intro = mk('Intro'), A = mk('Loop'), B = mk('Loop');
+  let lead = 0.09;                                    // seconds before the end at which the next track is started (learned below)
+  const blocked = err => { if (err && err.name === 'NotAllowedError') ambPending = true; };
+  const go = e => {
+    if (tr.dead) return;
+    tr.cur = e; if (e.currentTime > 0.05) e.currentTime = 0;
+    if (e !== intro){
+      const t0 = performance.now();
+      e.addEventListener('playing', () => { lead = Math.min(0.3, Math.max(0.05, lead * 0.5 + ((performance.now() - t0) / 1000 + 0.03) * 0.5)); }, {once:true});
+    }
+    e.play().catch(err => { if (e === intro && !(err && err.name === 'NotAllowedError')) go(A); else blocked(err); });
+  };
+  const after = e => e === intro ? A : (e === A ? B : A);
+  intro.onerror = () => { if (tr.cur === intro) go(A); };             // no intro file for this map
+  [intro, A, B].forEach(e => { e.onended = () => { if (tr.cur === e) go(after(e)); if (e !== intro) e.currentTime = 0; }; });
+  tr.cur = intro;
+  intro.play().catch(err => { if (err && err.name === 'NotAllowedError') ambPending = true; else go(A); });
+  tr._h = setInterval(() => {
+    const e = tr.cur; if (!e || e.paused || !isFinite(e.duration) || e.duration - e.currentTime > lead) return;
+    const n = after(e); if (n.paused) go(n);
+  }, 5);
+  tr.fade(AMB.vol, AMB.fadeIn);
+  const bt = document.getElementById('btnSound'); if (bt) bt.title = 'Map music on/off (basic player: for gapless music open the page from GitHub Pages, or run "python -m http.server" in the folder)';
+}
+function ambStart(name){
+  const tr = ambNewTrack(name); ambTrack = tr;
+  const c = ambContext();
+  if (!c){ ambPlayHtml(name, tr); return; }
+  if (c.state !== 'running'){ ambPending = true; c.resume().catch(() => {}); }
+  ambPlayWeb(name, tr).catch(() => { if (!tr.dead) ambPlayHtml(name, tr); });
+}
+function ambStop(){ if (ambTrack){ ambTrack.end(); ambTrack = null; } }
+function ambWake(){                          // after a click/key, or when the tab comes back
+  const tr = ambTrack; if (!tr || !ambOn) return;
+  if (ambCtx && ambCtx.state === 'suspended') ambCtx.resume().catch(() => {});
+  if (tr.cur && tr.cur.paused && !tr.cur.ended) tr.cur.play().catch(() => {});
+}
+function ambBackground(name){
+  const tok = ++ambBgTok, layers = document.querySelectorAll('.mapbg .mb'), url = ambFile(name, 'png');
+  const img = new Image(); img.src = url;
+  (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => {
+    if (tok !== ambBgTok) return;
+    const cur = layers[ambLayer], nxt = layers[1 - ambLayer];
+    nxt.style.backgroundImage = `url("${url}")`;
+    nxt.classList.add('on'); cur.classList.remove('on'); ambLayer = 1 - ambLayer;
+  }, () => { if (tok === ambBgTok) layers.forEach(l => l.classList.remove('on')); });
+}
+function applyMapAmbience(name){
+  if (!name || same(name, ambMap)) return;
+  ambMap = name;
+  const k = Object.keys(MAP_TINT).find(x => same(x, name));
+  document.documentElement.style.setProperty('--tint', MAP_TINT[k] || '#6f8396');
+  ambBackground(name);
+  ambStop();
+  if (ambOn && !document.hidden) ambStart(name);
+}
+/* browsers only allow sound after a click/key: if the first map was picked from the link, start on the first gesture */
+['pointerdown','keydown'].forEach(ev => addEventListener(ev, () => { if (ambPending){ ambPending = false; ambWake(); } }, true));
+/* quiet while the tab is hidden */
+document.addEventListener('visibilitychange', () => {
+  const tr = ambTrack;
+  if (document.hidden){
+    if (!tr) return;
+    tr.fade(0, 600);
+    tr.hideT = setTimeout(() => { if (!document.hidden) return; if (ambCtx && ambCtx.state === 'running') ambCtx.suspend().catch(() => {}); if (tr.cur) tr.cur.pause(); }, 700);
+    return;
+  }
+  if (!ambOn || !ambMap) return;
+  if (!tr){ ambStart(ambMap); return; }
+  clearTimeout(tr.hideT); ambWake(); tr.fade(AMB.vol, AMB.fadeIn);
+});
+function paintSoundBtn(){ const b = $('#btnSound'); b.textContent = ambOn ? '🔊' : '🔇'; b.classList.toggle('off', !ambOn); b.setAttribute('aria-pressed', String(ambOn)); }
+$('#btnSound').addEventListener('click', () => {
+  ambOn = !ambOn; try { localStorage.setItem(AMB.key, ambOn ? 'on' : 'off'); } catch(e){}
+  paintSoundBtn();
+  if (!ambOn) ambStop(); else if (ambMap) ambStart(ambMap);
+});
+paintSoundBtn();
+
 /* ---------- go ---------- */
 (async function init(){
   const [maps, stored] = await Promise.all([fetchMaps(), Promise.resolve(loadStored())]);
@@ -880,6 +1052,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.13.001</div>
+<div class="appver" id="appver">ALPHA v0.14.003</div>
 </body>
 </html>

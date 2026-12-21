@@ -183,7 +183,7 @@ const DATA_URL = 'lineups.json';
 /* ---- timing rules (edit here if the game changes) ---- */
 const SPIKE  = 45;   // seconds from plant to detonation
 const DEFUSE = 7;    // seconds for a full defuse
-let BURN = 7;    // how long the molly burns after it lands (Duration in lineups.json = air time only)
+let BURN = 7;    // how long the molly burns after it lands (Duration in lineups.json = air time only: fired → first frame of the explosion)
 // Earliest moment to fire so the molly is extinguished exactly when a full defuse can no longer finish:
 //   wait = SPIKE - DEFUSE - (air time + BURN)
 const waitFor = (l, defuse = DEFUSE) => l.Duration == null ? null : Math.max(0, SPIKE - defuse - (l.Duration + BURN));
@@ -772,7 +772,7 @@ function renderForm(){
       field('Site', text('Site', {list:'dlSites', placeholder:'A / B / C / Mid'}, v => { if (v) S.lastSite = v; })),
       field('Map', mapSel)),
     h('div', {class:'row'},
-      field('Duration — air time (s)', durInput, h('small', {}, BURN ? 'fire → lands (burn adds ' + fmt(BURN) + 's)' : 'fire → lands')),
+      field('Duration — air time (s)', durInput, h('small', {}, BURN ? 'fired → first frame of the explosion (burn adds ' + fmt(BURN) + 's)' : 'fired → first frame of the explosion')),
       h('div', {class:'f'}, h('span', {class:'k'}, 'Wait before firing'), calcBox)),
     field('Starting position note (optional)', origin),
     h('div', {class:'btns'}, armBtn,
@@ -958,6 +958,6 @@ async function fetchMaps(){
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.13.001</div>
+<div class="appver" id="appver">ALPHA v0.14.003</div>
 </body>
 </html>

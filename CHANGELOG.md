@@ -4,6 +4,13 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.14.3 | 21/12/26) Fixed the gap when a music loop restarts in the basic player: each loop copy rewinds as soon as it finishes and the hand-over timing adapts to the computer's real start-up delay.
+(ALPHA v0.14.2 | 21/12/26) Fixed the pause between music tracks (intro to loop, loop to loop) in the basic player used when the page is opened from disk; the music button's tooltip now says which player is active.
+(ALPHA v0.14.1 | 21/12/26) Map music now plays "<Map> Intro.wav" once and then loops "<Map> Loop.wav" seamlessly; if a map has no intro it just plays the loop. Music files converted to .wav and the old per-map .wav files removed.
+(ALPHA v0.14.0 | 21/12/26) Viewer: picking a map fades in a faint, slowly drifting picture of it as the background, tints the theme to match the map, and plays quiet looping music for it (fades in and out, with a mute button).
+(ALPHA v0.13.4 | 21/12/26) Reverted the Abyss molly size correction (back to the map's real scale).
+(ALPHA v0.13.3 | 21/12/26) Made the molly circle on Abyss 15% smaller in radius (per-map size correction).
+(ALPHA v0.13.2 | 21/12/26) Clarified that air time is measured from the moment the molly is fired to the first frame of the explosion.
 (ALPHA v0.13.1 | 21/12/26) Fixed verified packs showing squashed in the bottom-left corner of the packs page (the version marker's CSS clashed with the verified-pack style).
 (ALPHA v0.13.0 | 21/12/26) Added a tiny version marker (e.g. ALPHA v0.13.000) at the bottom-left of the viewer, editor and packs pages.
 (ALPHA v0.12.1 | 21/12/26) Fixed molly circle size being too small: it now shows the real 4.5 m ability radius using each map's own scale (about 5.3% of the map width on Bind up to 7.0% on Split). Radius is set per agent in AGENTS.
