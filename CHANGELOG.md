@@ -4,6 +4,7 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.12.0 | 21/12/26) Authors can now update their own packs: swap lineups for newer versions from their library, add or remove lineups. Any edit removes the Fexr Verified tag until it is re-checked (enforced by the database).
 (ALPHA v0.11.2 | 20/12/26) Fixed the molly circle (and START marker) changing size: they now scale with the map, so zooming or resizing keeps the same proportions.
 (ALPHA v0.11.1 | 20/12/26) Fixed a stray "null" showing in the editor's wait box when no air time is entered.
 (ALPHA v0.11.0 | 20/12/26) Added map zoom to the viewer and editor: +/− buttons, Ctrl+wheel or pinch, keys + - 0, and drag to pan.

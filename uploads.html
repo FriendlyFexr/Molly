@@ -197,6 +197,7 @@ drop policy if exists "members can upload packs" on public.packs;
 drop policy if exists "owner can edit packs"     on public.packs;
 drop policy if exists "owner can delete packs"   on public.packs;
 drop policy if exists "delete own or owner"      on public.packs;
+drop policy if exists "authors can edit own packs" on public.packs;
 
 create policy "anyone can read packs" on public.packs for select using (true);
 -- must be signed in, author must equal your username, always starts unverified
@@ -206,17 +207,36 @@ create policy "members can upload packs" on public.packs for insert to authentic
     and author = (select p.username from public.profiles p where p.user_id = auth.uid())
   );
 create policy "owner can edit packs"  on public.packs for update to authenticated using (public.is_owner()) with check (public.is_owner());
+-- authors may edit their own packs (e.g. swap in more accurate lineups); the row must end up unverified
+create policy "authors can edit own packs" on public.packs for update to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and verified = false);
 create policy "delete own or owner"   on public.packs for delete to authenticated using (public.is_owner() or user_id = auth.uid());
 
 revoke insert on public.packs from anon;
 grant select on public.packs to anon, authenticated;
 grant insert, update, delete on public.packs to authenticated;
 
+-- guard on edits: only the owner may change verified/downloads/author/owner; any edit by an author removes the verified tag
+create or replace function public.packs_guard() returns trigger language plpgsql as $$
+begin
+  if current_setting('app.bump', true) = '1' then return new; end if;   -- the download counter below
+  if public.is_owner() then return new; end if;
+  new.id := old.id; new.user_id := old.user_id; new.author := old.author;
+  new.created_at := old.created_at; new.downloads := old.downloads;
+  new.verified := false;
+  return new;
+end $$;
+drop trigger if exists packs_guard on public.packs;
+create trigger packs_guard before update on public.packs for each row execute function public.packs_guard();
+
 -- download counter: anyone can bump it, nothing else
 create or replace function public.bump_downloads(p uuid) returns void
-language sql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('app.bump', '1', true);
   update public.packs set downloads = downloads + 1 where id = p;
-$$;
+  perform set_config('app.bump', '', true);
+end $$;
 grant execute on function public.bump_downloads(uuid) to anon, authenticated;
 `;
 
@@ -554,6 +574,9 @@ function packCard(p){
     });
     acts.append(h('span', {class:'owner-tag'}, 'owner'), h('label', {class:'switch'}, cb, 'Fexr Verified'));
   }
+  if (me && p.user_id && p.user_id === me.uid){
+    acts.append(h('button', {class:'btn sm', type:'button', title:'Replace lineups in this pack with newer versions from your library', onclick:() => openUpdate(p)}, '⟳ Update lineups'));
+  }
   if (me && (isOwner() || (p.user_id && p.user_id === me.uid))){
     acts.append(h('button', {class:'btn sm danger', type:'button', onclick:async () => {
       if (!confirm(`Delete the pack “${p.title}” for everyone?`)) return;
@@ -662,6 +685,97 @@ uPost.addEventListener('click', async () => {
   uPost.disabled = false;
 });
 $('#btnNew').addEventListener('click', () => { if (configured) openUpload(); else toast('Finish the one-time setup first', true); });
+
+/* ---------- update my pack: swap lineups for newer versions from my library ---------- */
+const uBody = h('div', {}), uErr = h('div', {class:'note'});
+const uSave = h('button', {class:'btn primary', type:'button'}, 'Save changes');
+const dlgUpd = h('dialog', {style:'width:min(760px,95vw)'}, h('h2', {}, 'Update pack'), uBody, uErr,
+  h('div', {class:'drow end'}, h('button', {class:'btn', type:'button', onclick:() => dlgUpd.close()}, 'Cancel'), uSave));
+document.body.append(dlgUpd);
+const lname = l => l.Location || 'Unnamed spot';
+const pct = n => Math.round(n * 1000) / 10;
+function changeNote(o, n){
+  const bits = [];
+  if (o.Duration != null && n.Duration != null && o.Duration !== n.Duration) bits.push(`air ${fmt(o.Duration)}s → ${fmt(n.Duration)}s`);
+  else if ((o.Duration == null) !== (n.Duration == null)) bits.push('air time ' + (n.Duration == null ? 'removed' : 'added'));
+  const d1 = (o.X != null && n.X != null) ? Math.hypot(o.X - n.X, o.Y - n.Y) : null;
+  const d2 = (o.OriginX != null && n.OriginX != null) ? Math.hypot(o.OriginX - n.OriginX, o.OriginY - n.OriginY) : null;
+  if (d1) bits.push(`landing moved ${pct(d1)}%`);
+  if (d2) bits.push(`start moved ${pct(d2)}%`);
+  if (o.Video !== n.Video) bits.push('video changed');
+  if (o.Note !== n.Note) bits.push('note changed');
+  if (lname(o) !== lname(n)) bits.push('renamed');
+  return bits.length ? bits.join(' · ') : 'no visible change';
+}
+async function openUpdate(p){
+  let cur, lib;
+  try { cur = await getLineups(p.id); lib = await getLibrary(); } catch(e){ return toast('Couldn’t load the pack: ' + e.message, true); }
+  const dist = (a, b) => (a.X != null && b.X != null) ? Math.hypot(a.X - b.X, a.Y - b.Y) : 9;
+  const rows = cur.map(old => {
+    const pool = lib.filter(l => same(l.Map, old.Map) && same(l.Agent, old.Agent));
+    const identical = pool.some(l => sig(l) === sig(old));
+    const near = pool.filter(l => sig(l) !== sig(old) && (same(l.Location, old.Location) || dist(l, old) < 0.08)).sort((a, b) => dist(a, old) - dist(b, old));
+    const sel = h('select', {}, ...pool.map((l, k) => h('option', {value:String(k)}, `${lname(l)} · ${l.Site ? 'Site ' + l.Site + ' · ' : ''}air ${fmt(l.Duration)}s`)));
+    const best = identical ? -1 : near.length ? pool.indexOf(near[0]) : -1;
+    if (best >= 0) sel.value = String(best);
+    const upd = h('input', {type:'checkbox'}); upd.checked = best >= 0;
+    const rem = h('input', {type:'checkbox'});
+    const note = h('div', {class:'lmeta'});
+    const paint = () => {
+      if (rem.checked){ note.textContent = 'Will be removed from the pack'; return; }
+      if (!pool.length){ note.textContent = 'No lineup for this map and agent in your library'; return; }
+      note.textContent = upd.checked ? changeNote(old, pool[Number(sel.value)]) : identical ? 'Already up to date with your library' : near.length ? 'Newer version found — tick Replace to use it' : 'No newer version found in your library';
+    };
+    upd.addEventListener('change', () => { if (upd.checked) rem.checked = false; paint(); });
+    rem.addEventListener('change', () => { if (rem.checked) upd.checked = false; paint(); });
+    sel.addEventListener('change', () => { upd.checked = true; rem.checked = false; paint(); });
+    if (!pool.length) { upd.disabled = true; sel.disabled = true; }
+    paint();
+    const row = h('div', {class:'lrow', style:'flex-wrap:wrap;border-bottom:1px solid var(--line)'},
+      h('div', {class:'linfo', style:'min-width:200px'}, h('div', {class:'lname'}, lname(old)),
+        h('div', {class:'lmeta'}, [old.Map, old.Site && 'Site ' + old.Site, old.Agent, 'air ' + fmt(old.Duration) + 's'].filter(Boolean).join(' · ')), note),
+      h('label', {class:'note'}, upd, ' Replace with'), sel,
+      h('label', {class:'note'}, rem, ' Remove'));
+    return {old, pool, sel, upd, rem, row};
+  });
+  const addable = lib.filter(l => !cur.some(o => similar(l, o)));          // not already in the pack (or a refined copy of something in it)
+  const addBoxes = addable.map(l => { const c = h('input', {type:'checkbox'}); return {l, c}; });
+  const addList = h('div', {class:'pick', style:'max-height:160px'}, addBoxes.length ? addBoxes.map(({l, c}) => h('label', {class:'prow'}, c, h('span', {}, lname(l)),
+      h('span', {class:'note'}, [l.Map, l.Site && 'Site ' + l.Site, l.Agent].filter(Boolean).join(' · ')))) : h('p', {class:'note', style:'padding:8px'}, 'Nothing else in your library.'));
+  uBody.replaceChildren(
+    h('p', {class:'note', style:'margin:0 0 8px'}, p.verified
+      ? '⚠ This pack is Fexr Verified. Saving any change removes the tag until it is checked again.'
+      : 'Pick the lineups to swap for your newer versions. Your library is the set of lineups saved in this browser.'),
+    h('h3', {style:'margin:10px 0 4px;font-size:12px;color:var(--muted)'}, 'Lineups in “' + p.title + '”'),
+    h('div', {style:'max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:6px'}, rows.map(r => r.row)),
+    h('h3', {style:'margin:12px 0 4px;font-size:12px;color:var(--muted)'}, 'Add more from your library'), addList);
+  uErr.className = 'note'; uErr.textContent = '';
+  uSave.onclick = async () => {
+    const bad = m => { uErr.className = 'note bad'; uErr.textContent = m; };
+    let next = [];
+    rows.forEach(r => { if (r.rem.checked) return; next.push(r.upd.checked && r.pool.length ? r.pool[Number(r.sel.value)] : r.old); });
+    const adds = addBoxes.filter(x => x.c.checked).map(x => x.l);
+    const changed = rows.some(r => r.rem.checked || r.upd.checked) || adds.length;
+    if (!changed) return bad('Nothing to change — tick Replace, Remove or add a lineup.');
+    next = mergeLists([], next.concat(adds).map(cleanOne).filter(Boolean));
+    if (!next.length) return bad('A pack needs at least one lineup. Delete the pack instead.');
+    if (next.length > 100) return bad('A pack can hold up to 100 lineups.');
+    const lineups = next.map(serialize);
+    const body = {lineups, agents:[...new Set(lineups.map(l => l.Agent))].slice(0, 12), maps:[...new Set(lineups.map(l => l.Map).filter(Boolean))].slice(0, 20)};
+    if (!isOwner()) body.verified = false;            // any edit removes the Fexr Verified tag
+    uSave.disabled = true; uErr.className = 'note'; uErr.textContent = 'Saving…';
+    try {
+      const res = await api('packs?id=eq.' + encodeURIComponent(p.id), {method:'PATCH', auth:true, prefer:'return=representation', body});
+      if (!res || !res.length) throw new Error('Not allowed — sign in again as the pack’s author');
+      const wasVerified = p.verified;
+      Object.assign(p, {verified:!!res[0].verified, lineup_count:res[0].lineup_count, agents:res[0].agents, maps:res[0].maps});
+      cache.set(p.id, next); dlgUpd.close(); renderPacks();
+      toast(wasVerified && !p.verified ? 'Pack updated — Fexr Verified removed until it is re-checked' : 'Pack updated');
+    } catch(e){ bad('Couldn’t save: ' + e.message); }
+    uSave.disabled = false;
+  };
+  dlgUpd.showModal();
+}
 
 /* ---------- accounts (sign in / create account / username) ---------- */
 const PENDING_KEY = 'fexr.pendingName';
