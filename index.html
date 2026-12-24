@@ -12,7 +12,7 @@
   --panel2:color-mix(in srgb,#1d2f3f 87%,var(--tint)); --line:color-mix(in srgb,#2c4458 82%,var(--tint));
   --text:#ece8e1; --muted:#8fa1b0; --accent:#ff4655;
   color-scheme:dark;
-  transition:--tint 1.6s ease;
+  transition:--tint 1.6s steps(38);   /* ~24 updates a second instead of every frame */
 }
 @property --tint{syntax:'<color>';inherits:true;initial-value:#6f8396}
 *{box-sizing:border-box}
@@ -25,7 +25,7 @@ body{
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 /* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
 .mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease}
+.mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s steps(53)}   /* ~24 fps fade */
 .mapbg .mb.on{opacity:.27}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
 #btnSound.off{opacity:.55}
@@ -1114,6 +1114,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.15.003</div>
+<div class="appver" id="appver">ALPHA v0.15.004</div>
 </body>
 </html>
