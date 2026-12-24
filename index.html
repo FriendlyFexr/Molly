@@ -27,8 +27,6 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 .mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease}
 .mapbg .mb.on{opacity:.27}
-.mapbg .vig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 75% 70% at 50% 45%,rgba(4,8,12,0) 30%,rgba(4,8,12,.55) 70%,rgba(4,8,12,.9) 100%)}
-.mapbg .vig.go{opacity:1;transition:opacity 4.5s ease-in-out}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
 #btnSound.off{opacity:.55}
 .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
@@ -171,7 +169,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 </head>
 <body>
   <div id="lb" class="lb" role="dialog" aria-label="Lineup picture"><img alt=""><div class="cap"></div><div class="nav"><button class="btn" id="lbPrev" type="button">← Previous</button><button class="btn" id="lbNext" type="button">Next →</button><button class="btn" id="lbX" type="button">Close</button></div></div>
-  <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div><div class="vig"></div></div>
+  <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div></div>
   <header class="top"><div class="topin">
     <div class="brand"><span class="mark"></span><h1><span id="agentTitle">Brimstone</span> <em>Lineups</em></h1></div>
     <div class="actions">
@@ -1061,8 +1059,6 @@ function ambBackground(name){
     if (nxt._blob) URL.revokeObjectURL(nxt._blob);
     nxt._blob = blob ? use : null;
     nxt.style.backgroundImage = `url("${use}")`;
-    const vg = document.querySelector('.mapbg .vig');                                   // vignette slowly darkens the edges for each new map
-    vg.classList.remove('go'); vg.style.transition = 'none'; void vg.offsetWidth; vg.style.transition = ''; vg.classList.add('go');
     nxt.classList.add('on'); cur.classList.remove('on'); ambLayer = 1 - ambLayer;
   }, () => { if (tok === ambBgTok) layers.forEach(l => l.classList.remove('on')); });
 }
@@ -1118,6 +1114,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.15.002</div>
+<div class="appver" id="appver">ALPHA v0.15.003</div>
 </body>
 </html>
