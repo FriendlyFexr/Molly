@@ -4,6 +4,7 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.15.2 | 24/12/26) The map background no longer moves at all; instead a vignette slowly darkens the edges each time a map is chosen. Removed the background-movement button.
 (ALPHA v0.15.1 | 24/12/26) Lowered GPU use more: the background drifts once and then holds still (new 🌫 button turns the movement off), the background picture is shrunk to 1024 px in memory, and the selected-spot pulse is now a cheap ring animation that stops after a few pulses.
 (ALPHA v0.15.0 | 24/12/26) Each lineup can now have 4 pictures (standing position, landmark, alignment, result): add them in the editor by choosing, dropping or pasting a screenshot (or an image link); the viewer shows them under the video and enlarges them on click. Packs carry image links only.
 (ALPHA v0.14.4 | 24/12/26) Lowered GPU use: the toolbar no longer blurs the moving background, only the visible background layer drifts (no rotation), and the drift pauses when the window is hidden or not in front.

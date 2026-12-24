@@ -25,14 +25,11 @@ body{
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 /* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
 .mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;animation:mbDrift 45s ease-out 1 both;animation-play-state:paused}
-.mapbg .mb.on{opacity:.27;animation-play-state:running}
-html.idle .mapbg .mb,html.still .mapbg .mb{animation-play-state:paused!important}
-html.still .mapbg .mb{animation:none}
-#btnMotion.off{opacity:.55}
+.mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease}
+.mapbg .mb.on{opacity:.27}
+.mapbg .vig{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse 75% 70% at 50% 45%,rgba(4,8,12,0) 30%,rgba(4,8,12,.55) 70%,rgba(4,8,12,.9) 100%)}
+.mapbg .vig.go{opacity:1;transition:opacity 4.5s ease-in-out}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
-@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.1) translate3d(1.2%,.8%,0)}}
-@media (prefers-reduced-motion:reduce){.mapbg .mb{animation:none}}
 #btnSound.off{opacity:.55}
 .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
 
@@ -174,13 +171,12 @@ html.still .mapbg .mb{animation:none}
 </head>
 <body>
   <div id="lb" class="lb" role="dialog" aria-label="Lineup picture"><img alt=""><div class="cap"></div><div class="nav"><button class="btn" id="lbPrev" type="button">← Previous</button><button class="btn" id="lbNext" type="button">Next →</button><button class="btn" id="lbX" type="button">Close</button></div></div>
-  <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div></div>
+  <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div><div class="vig"></div></div>
   <header class="top"><div class="topin">
     <div class="brand"><span class="mark"></span><h1><span id="agentTitle">Brimstone</span> <em>Lineups</em></h1></div>
     <div class="actions">
       <span id="count"></span>
       <button class="btn sm" id="btnSound" type="button" title="Map music on/off" aria-pressed="true">🔊</button>
-      <button class="btn sm" id="btnMotion" type="button" title="Background movement on/off" aria-pressed="true">🌫</button>
       <div class="menu"><button class="btn sm" id="btnAgents" type="button" aria-haspopup="true" aria-expanded="false" title="Choose an agent">Agents ▾</button><div class="menu-list" id="agentList" role="menu" hidden></div></div>
       <button class="btn sm" id="btnImport" type="button" title="Import lineups from a file or pasted JSON">Import…</button>
       <button class="btn sm" id="btnExport" type="button" title="Download lineups.json">Export</button>
@@ -1065,7 +1061,8 @@ function ambBackground(name){
     if (nxt._blob) URL.revokeObjectURL(nxt._blob);
     nxt._blob = blob ? use : null;
     nxt.style.backgroundImage = `url("${use}")`;
-    nxt.style.animation = 'none'; void nxt.offsetWidth; nxt.style.animation = '';      // start its slow drift again
+    const vg = document.querySelector('.mapbg .vig');                                   // vignette slowly darkens the edges for each new map
+    vg.classList.remove('go'); vg.style.transition = 'none'; void vg.offsetWidth; vg.style.transition = ''; vg.classList.add('go');
     nxt.classList.add('on'); cur.classList.remove('on'); ambLayer = 1 - ambLayer;
   }, () => { if (tok === ambBgTok) layers.forEach(l => l.classList.remove('on')); });
 }
@@ -1081,11 +1078,7 @@ function applyMapAmbience(name){
 /* browsers only allow sound after a click/key: if the first map was picked from the link, start on the first gesture */
 ['pointerdown','keydown'].forEach(ev => addEventListener(ev, () => { if (ambPending){ ambPending = false; ambWake(); } }, true));
 /* quiet while the tab is hidden */
-/* no background drift while the page is hidden or the window is not in front (saves GPU) */
-const setIdle = () => document.documentElement.classList.toggle('idle', document.hidden || !document.hasFocus());
-addEventListener('blur', setIdle); addEventListener('focus', setIdle); setIdle();
 document.addEventListener('visibilitychange', () => {
-  setIdle();
   const tr = ambTrack;
   if (document.hidden){
     if (!tr) return;
@@ -1097,11 +1090,6 @@ document.addEventListener('visibilitychange', () => {
   if (!tr){ ambStart(ambMap); return; }
   clearTimeout(tr.hideT); ambWake(); tr.fade(AMB.vol, AMB.fadeIn);
 });
-const MOTION_KEY = 'brimstoneLineups.motion';
-let motionOn = true; try { motionOn = localStorage.getItem(MOTION_KEY) !== '0'; } catch(e){}
-function paintMotion(){ document.documentElement.classList.toggle('still', !motionOn); const b = $('#btnMotion'); b.classList.toggle('off', !motionOn); b.setAttribute('aria-pressed', String(motionOn)); b.title = motionOn ? 'Background movement: on (click to hold it still and save GPU)' : 'Background movement: off'; }
-$('#btnMotion').addEventListener('click', () => { motionOn = !motionOn; try { localStorage.setItem(MOTION_KEY, motionOn ? '1' : '0'); } catch(e){} paintMotion(); });
-paintMotion();
 function paintSoundBtn(){ const b = $('#btnSound'); b.textContent = ambOn ? '🔊' : '🔇'; b.classList.toggle('off', !ambOn); b.setAttribute('aria-pressed', String(ambOn)); }
 $('#btnSound').addEventListener('click', () => {
   ambOn = !ambOn; try { localStorage.setItem(AMB.key, ambOn ? 'on' : 'off'); } catch(e){}
@@ -1130,6 +1118,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.15.001</div>
+<div class="appver" id="appver">ALPHA v0.15.002</div>
 </body>
 </html>
