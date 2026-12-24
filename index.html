@@ -24,8 +24,8 @@ body{
 }
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 /* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
-.mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s steps(53)}   /* ~24 fps fade */
+.mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;contain:strict}
+.mapbg .mb{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;will-change:opacity;transition:opacity 2.2s steps(53)}   /* ~24 fps fade */
 .mapbg .mb.on{opacity:.27}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
 #btnSound.off{opacity:.55}
@@ -928,7 +928,7 @@ window.addEventListener('storage', e => {
 })();
 
 /* ===== map ambience (viewer only): faint map background, per-map tint and quiet music =====
-   Files live in MapAssets/: <Map>.png (background), <Map> Intro.wav (optional, plays once) and <Map> Loop.wav (then repeats forever).
+   Files live in MapAssets/: <Map>.jpg (background, 1280x720), <Map> Intro.wav (optional, plays once) and <Map> Loop.wav (then repeats forever).
    Names are case-sensitive on GitHub Pages. With no intro file the loop simply starts straight away. */
 const MAP_TINT = {Ascent:'#d9b04a', Bind:'#d9763a', Haven:'#4faa6a', Split:'#d94a74', Icebox:'#5ab8e8', Breeze:'#3f8fe8', Fracture:'#a8b83a',
                   Pearl:'#35b59a', Lotus:'#cf5aa0', Sunset:'#e8825a', Abyss:'#4a5fe0', Corrode:'#9050d8', Summit:'#2fd0d8'};
@@ -1041,24 +1041,12 @@ function ambWake(){                          // after a click/key, or when the t
   if (tr.cur && tr.cur.paused && !tr.cur.ended) tr.cur.play().catch(() => {});
 }
 function ambBackground(name){
-  const tok = ++ambBgTok, layers = document.querySelectorAll('.mapbg .mb'), url = ambFile(name, 'png');
+  const tok = ++ambBgTok, layers = document.querySelectorAll('.mapbg .mb'), url = ambFile(name, 'jpg');
   const img = new Image(); img.src = url;
-  (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(async () => {
+  (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => {
     if (tok !== ambBgTok) return;
-    /* the faint background doesn't need the full-size picture: a 1024 px copy keeps the GPU's memory use small */
-    let use = url, blob = null;
-    try {
-      const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8));
-      if (blob) use = URL.createObjectURL(blob);
-    } catch(e){ /* e.g. opened from a file: use the original */ }
-    if (tok !== ambBgTok){ if (blob) URL.revokeObjectURL(use); return; }
     const cur = layers[ambLayer], nxt = layers[1 - ambLayer];
-    if (nxt._blob) URL.revokeObjectURL(nxt._blob);
-    nxt._blob = blob ? use : null;
-    nxt.style.backgroundImage = `url("${use}")`;
+    nxt.style.backgroundImage = `url("${url}")`;
     nxt.classList.add('on'); cur.classList.remove('on'); ambLayer = 1 - ambLayer;
   }, () => { if (tok === ambBgTok) layers.forEach(l => l.classList.remove('on')); });
 }
@@ -1114,6 +1102,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.15.004</div>
+<div class="appver" id="appver">ALPHA v0.15.005</div>
 </body>
 </html>
