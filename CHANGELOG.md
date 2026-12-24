@@ -4,6 +4,7 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.15.6 | 24/12/26) Found the main cause of the GPU spike when changing maps: the animated theme-colour change repainted the whole page dozens of times. The theme colour now switches instantly (the background picture still fades in); in a profile this cut the painting work by about 30x.
 (ALPHA v0.15.5 | 24/12/26) Map backgrounds are now small 1280x720 JPEGs (MapAssets/<Map>.jpg, about 100 KB each instead of 2-9 MB PNGs), so there is nothing big to decode when a map is chosen; the background layers are also isolated for cheaper compositing.
 (ALPHA v0.15.4 | 24/12/26) The map background fade and the theme colour change now update about 24 times a second instead of every frame, to use less GPU.
 (ALPHA v0.15.3 | 24/12/26) Removed the vignette; the map background is now completely still.

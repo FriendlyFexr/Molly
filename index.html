@@ -12,9 +12,7 @@
   --panel2:color-mix(in srgb,#1d2f3f 87%,var(--tint)); --line:color-mix(in srgb,#2c4458 82%,var(--tint));
   --text:#ece8e1; --muted:#8fa1b0; --accent:#ff4655;
   color-scheme:dark;
-  transition:--tint 1.6s steps(38);   /* ~24 updates a second instead of every frame */
 }
-@property --tint{syntax:'<color>';inherits:true;initial-value:#6f8396}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{
@@ -1102,6 +1100,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.15.005</div>
+<div class="appver" id="appver">ALPHA v0.15.006</div>
 </body>
 </html>
