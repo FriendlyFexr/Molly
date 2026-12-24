@@ -25,16 +25,17 @@ body{
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 /* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
 .mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;will-change:transform,opacity;animation:mbDrift 52s ease-in-out infinite alternate}
+.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;animation:mbDrift 52s ease-in-out infinite alternate;animation-play-state:paused}
 .mapbg .mb:nth-child(2){animation-duration:67s;animation-direction:alternate-reverse}
-.mapbg .mb.on{opacity:.27}
+.mapbg .mb.on{opacity:.27;animation-play-state:running;will-change:transform}
+html.idle .mapbg .mb{animation-play-state:paused!important;will-change:auto}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
-@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.12) translate3d(1.6%,1.1%,0) rotate(.4deg)}}
+@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.12) translate3d(1.6%,1.1%,0)}}
 @media (prefers-reduced-motion:reduce){.mapbg .mb{animation:none}}
 #btnSound.off{opacity:.55}
 .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
 
-.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:40;background:color-mix(in srgb,var(--bg) 97%,transparent);border-bottom:1px solid var(--line)}
 .topin{max-width:1280px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px}
 .brand .mark{width:12px;height:12px;background:var(--accent);transform:rotate(45deg)}
@@ -1015,7 +1016,11 @@ function applyMapAmbience(name){
 /* browsers only allow sound after a click/key: if the first map was picked from the link, start on the first gesture */
 ['pointerdown','keydown'].forEach(ev => addEventListener(ev, () => { if (ambPending){ ambPending = false; ambWake(); } }, true));
 /* quiet while the tab is hidden */
+/* no background drift while the page is hidden or the window is not in front (saves GPU) */
+const setIdle = () => document.documentElement.classList.toggle('idle', document.hidden || !document.hasFocus());
+addEventListener('blur', setIdle); addEventListener('focus', setIdle); setIdle();
 document.addEventListener('visibilitychange', () => {
+  setIdle();
   const tr = ambTrack;
   if (document.hidden){
     if (!tr) return;
@@ -1052,6 +1057,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.14.003</div>
+<div class="appver" id="appver">ALPHA v0.14.004</div>
 </body>
 </html>

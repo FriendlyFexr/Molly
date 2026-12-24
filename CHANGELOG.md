@@ -4,6 +4,7 @@ Format: `(STAGE vX.Y.Z | dd/mm/yy) what changed`, newest first.
 Version rules: last number +1 for bug fixes and small features, middle number +1 for new small features, first number +1 for overhauls.
 Stage is ALPHA for now. (Versions before v0.10.0 were filled in afterwards from the build history.)
 
+(ALPHA v0.14.4 | 24/12/26) Lowered GPU use: the toolbar no longer blurs the moving background, only the visible background layer drifts (no rotation), and the drift pauses when the window is hidden or not in front.
 (ALPHA v0.14.3 | 21/12/26) Fixed the gap when a music loop restarts in the basic player: each loop copy rewinds as soon as it finishes and the hand-over timing adapts to the computer's real start-up delay.
 (ALPHA v0.14.2 | 21/12/26) Fixed the pause between music tracks (intro to loop, loop to loop) in the basic player used when the page is opened from disk; the music button's tooltip now says which player is active.
 (ALPHA v0.14.1 | 21/12/26) Map music now plays "<Map> Intro.wav" once and then loops "<Map> Loop.wav" seamlessly; if a map has no intro it just plays the loop. Music files converted to .wav and the old per-map .wav files removed.
