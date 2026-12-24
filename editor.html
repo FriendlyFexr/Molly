@@ -107,6 +107,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent)}
 textarea{resize:vertical;min-height:58px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.imgs{display:grid;gap:10px;margin:2px 0 10px}
+.islot{border:1px solid var(--line);border-radius:8px;padding:8px;background:#0f1b26}
+.islot .t{font-weight:600;font-size:13px}
+.islot .t small{display:block;font-weight:400;color:var(--muted);font-size:12px;margin:0}
+.islot .drop{margin-top:6px;aspect-ratio:16/9;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:12px;text-align:center;cursor:pointer;overflow:hidden;background:#0b131b;padding:6px}
+.islot .drop.has{border-style:solid;padding:0}
+.islot .drop img{width:100%;height:100%;object-fit:contain}
+.islot .drop:focus,.islot .drop.over{border-color:var(--accent);outline:none}
+.islot .ib{display:flex;gap:6px;align-items:center;margin-top:6px}
+.islot .ib input{margin:0;flex:1;min-width:0}
 .calc{background:#0f1b26;border:1px dashed var(--line);border-radius:6px;padding:5px 9px;min-height:37px}
 .calc b{font-size:17px}
 .calc small{margin:0}
@@ -245,7 +255,14 @@ function ytParse(v){
 
 /* ===== shared data layer — identical in index.html and editor.html ===== */
 const STORE_KEY = 'brimstoneLineups.v1';          // lineups live in this browser's localStorage under this key
-const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','X','Y','OriginX','OriginY'];
+const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','Images','X','Y','OriginX','OriginY'];
+/* the four lineup pictures: [key, title, what it shows] */
+const IMG_STEPS = [
+  ['Stand','Standing position','Shows where to stand'],
+  ['Landmark','Landmark','Shows what landmark to look out for'],
+  ['Align','Alignment','Shows where on the UI to align with the landmark'],
+  ['Result','Result','Shows where the fire is']];
+const normImages = v => { const a = Array.isArray(v) ? v : []; const o = [0,1,2,3].map(i => str(a[i])); return o.some(Boolean) ? o : null; };
 const r4 = v => v == null ? null : Math.round(v * 1e4) / 1e4;
 function pt(o){
   if (!o || typeof o !== 'object') return [null,null];
@@ -261,7 +278,7 @@ function normalizeOne(r){
     Location:str(r.Name) || (typeof r.Location === 'string' ? str(r.Location) : ''),
     Duration:num(r.Duration),
     Note:str(r.Note) || (typeof r.Origin === 'string' ? str(r.Origin) : ''),
-    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), X, Y, OriginX:OX, OriginY:OY
+    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), Images:normImages(r.Images), X, Y, OriginX:OX, OriginY:OY
   });
 }
 function listFrom(raw){   // a list, {lineups:[…]}, or a single lineup object
@@ -278,6 +295,7 @@ function serialize(l){
              Duration:l.Duration,
              Origin:{X:r4(l.OriginX), Y:r4(l.OriginY)},
              Note:l.Note, Agent:l.Agent, Video:l.Video};
+  if (l.Images && l.Images.some(Boolean)) o.Images = l.Images;
   for (const k of Object.keys(l)) if (!KNOWN.includes(k) && k[0] !== '_') o[k] = l[k];
   return o;
 }
@@ -494,7 +512,7 @@ function toast(msg, err){
 }
 function updateStatus(){
   const n = S.data.length, bits = [`${n} lineup${n === 1 ? '' : 's'}`];
-  if (!S.storageOK) bits.push(h('b', {}, '⚠ browser storage unavailable — use Export to keep your work'));
+  if (!S.storageOK) bits.push(h('b', {}, S.data.some(l => l.Images && l.Images.some(Boolean)) ? '⚠ browser storage is full (pictures are big) — Export now, and use image links instead of uploads' : '⚠ browser storage unavailable — use Export to keep your work'));
   else if (S.pending) bits.push('saving…');
   else if (S.saved) bits.push('✓ saved in this browser ' + S.saved.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'}));
   else if (S.source === 'published') bits.push('loaded from lineups.json — edits save in this browser');
@@ -717,6 +735,54 @@ function updateCoords(){
   c.textContent = `Spot   X ${f(l.X)}  Y ${f(l.Y)}\nStart  X ${f(l.OriginX)}  Y ${f(l.OriginY)}`;
 }
 
+/* ---------- lineup pictures (4 steps) ---------- */
+const IMG_MAX = 1000, IMG_Q = 0.66;      // shrunk to fit browser storage: longest side 1000 px, JPEG
+function fileToDataUrl(file){
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error('That isn’t an image'));
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, IMG_MAX / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      res(c.toDataURL('image/jpeg', IMG_Q));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Couldn’t read that image')); };
+    im.src = url;
+  });
+}
+const isData = u => /^data:/i.test(u || '');
+const kb = u => Math.round(u.length * 0.75 / 1024);
+function imageSlots(l){
+  const wrap = h('div', {class:'imgs'});
+  const cur = () => (l.Images && l.Images.length === 4) ? l.Images.slice() : ['','','',''];
+  const put = (i, v) => { const a = cur(); a[i] = v; l.Images = a.some(Boolean) ? a : null; touch(false); };
+  const draw = () => wrap.replaceChildren(...IMG_STEPS.map((s, i) => {
+    const v = cur()[i];
+    const file = h('input', {type:'file', accept:'image/*', style:'display:none'});
+    const give = async f => { try { put(i, await fileToDataUrl(f)); draw(); } catch(e){ toast(e.message, true); } };
+    file.addEventListener('change', () => { if (file.files[0]) give(file.files[0]); });
+    const drop = h('div', {class:'drop' + (v ? ' has' : ''), tabindex:'0', title:'Click to choose, or drop / paste (Ctrl+V) a screenshot'},
+      v ? h('img', {src:v, alt:s[1]}) : 'Click to choose a screenshot — or drop it here, or press Ctrl+V');
+    drop.addEventListener('click', () => file.click());
+    drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); file.click(); } });
+    drop.addEventListener('paste', e => { const f = [...(e.clipboardData ? e.clipboardData.files : [])].find(x => /^image\//.test(x.type)); if (f){ e.preventDefault(); give(f); } });
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) give(f); });
+    const link = h('input', {type:'text', placeholder:'…or paste an image link (https://…)'});
+    link.value = isData(v) ? '' : (v || '');
+    link.addEventListener('input', () => { put(i, link.value.trim()); const im = drop.querySelector('img'); if (im && link.value.trim()) im.src = link.value.trim(); });
+    link.addEventListener('change', draw);
+    return h('div', {class:'islot'},
+      h('div', {class:'t'}, (i + 1) + ' · ' + s[1], h('small', {}, s[2])),
+      drop, file,
+      h('div', {class:'ib'}, isData(v) ? h('small', {style:'flex:1;color:var(--muted)'}, 'Saved in this browser · ' + kb(v) + ' KB') : link,
+        v ? h('button', {class:'btn sm', type:'button', onclick:() => { put(i, ''); draw(); }}, 'Remove') : null));
+  }));
+  draw(); return wrap;
+}
+
 function renderForm(){
   const box = $('#form'); armBtn = null;
   const l = S.sel;
@@ -779,6 +845,8 @@ function renderForm(){
       h('button', {class:'btn sm', type:'button', onclick:() => { l.OriginX = l.OriginY = null; setArm(false); touch(false); renderOverlay(); updateCoords(); }}, 'Clear start')),
     h('div', {class:'coords', id:'coords'}),
     field('YouTube video (unlisted)', text('Video', {placeholder:'https://youtu.be/…'}, showVideo), vstat),
+    h('div', {class:'f'}, h('span', {class:'k'}, 'Lineup pictures'), imageSlots(l),
+      h('small', {}, 'Screenshots are shrunk and kept in this browser, so many pictures can fill its storage; image links take no space and can be shared in Packs.')),
     field('Agent', agentSel),
     h('div', {class:'btns'},
       h('button', {class:'btn sm', type:'button', onclick:() => {
@@ -958,6 +1026,6 @@ async function fetchMaps(){
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.14.004</div>
+<div class="appver" id="appver">ALPHA v0.15.001</div>
 </body>
 </html>

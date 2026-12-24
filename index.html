@@ -25,12 +25,13 @@ body{
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
 /* map ambience: faint map picture behind everything, slowly drifting, cross-fading between maps */
 .mapbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;animation:mbDrift 52s ease-in-out infinite alternate;animation-play-state:paused}
-.mapbg .mb:nth-child(2){animation-duration:67s;animation-direction:alternate-reverse}
-.mapbg .mb.on{opacity:.27;animation-play-state:running;will-change:transform}
-html.idle .mapbg .mb{animation-play-state:paused!important;will-change:auto}
+.mapbg .mb{position:absolute;inset:-6%;background-size:cover;background-position:center;opacity:0;transition:opacity 2.2s ease;animation:mbDrift 45s ease-out 1 both;animation-play-state:paused}
+.mapbg .mb.on{opacity:.27;animation-play-state:running}
+html.idle .mapbg .mb,html.still .mapbg .mb{animation-play-state:paused!important}
+html.still .mapbg .mb{animation:none}
+#btnMotion.off{opacity:.55}
 .mapbg::after{content:"";position:absolute;inset:0;background:radial-gradient(900px 520px at 85% 0,color-mix(in srgb,var(--tint) 22%,transparent),transparent 70%),linear-gradient(rgba(0,0,0,0),color-mix(in srgb,var(--bg) 55%,transparent))}
-@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.12) translate3d(1.6%,1.1%,0)}}
+@keyframes mbDrift{0%{transform:scale(1.04) translate3d(-1.6%,-1%,0)}100%{transform:scale(1.1) translate3d(1.2%,.8%,0)}}
 @media (prefers-reduced-motion:reduce){.mapbg .mb{animation:none}}
 #btnSound.off{opacity:.55}
 .wrap{max-width:1280px;margin:0 auto;padding:18px 20px 40px}
@@ -92,9 +93,10 @@ html.idle .mapbg .mb{animation-play-state:paused!important;will-change:auto}
 }
 .marker::after{content:"";position:absolute;left:50%;top:50%;width:20%;height:20%;margin:-10% 0 0 -10%;border-radius:50%;background:var(--c)}
 .marker:hover,.marker:focus-visible{transform:translate(-50%,-50%) scale(1.2);background:color-mix(in srgb,var(--c) 48%,transparent);z-index:5;outline:none}
-.marker.sel{z-index:6;background:color-mix(in srgb,var(--c) 55%,transparent);animation:pulse 1.6s infinite}
-@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 70%,transparent)}100%{box-shadow:0 0 0 max(12px,2.4cqw) transparent}}
-@media(prefers-reduced-motion:reduce){.marker.sel{animation:none;box-shadow:0 0 0 max(3px,.5cqw) color-mix(in srgb,var(--c) 40%,transparent)}}
+.marker.sel{z-index:6;background:color-mix(in srgb,var(--c) 55%,transparent)}
+.marker.sel::before{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--c);pointer-events:none;animation:pulse 1.6s ease-out 6}
+@keyframes pulse{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.2);opacity:0}}
+@media(prefers-reduced-motion:reduce){.marker.sel::before{animation:none;opacity:.4;transform:scale(1.5)}}
 .tip{
   position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;
   background:#0b121a;border:1px solid var(--line);color:var(--text);padding:3px 8px;font-size:12px;border-radius:4px;
@@ -125,6 +127,19 @@ html.idle .mapbg .mb{animation-play-state:paused!important;will-change:auto}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .novideo{display:grid;place-items:center;color:var(--muted);text-align:center;padding:16px;background:#0b131b;border:1px dashed var(--line)}
 .yt{display:inline-block;margin:8px 0 12px;font-size:13px;color:var(--muted)}
+.steps{margin:2px 0 12px}
+.steps>.k{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.steps .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.step{margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:zoom-in}
+.step:hover,.step:focus{border-color:var(--accent);outline:none}
+.step img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#0b131b}
+.step figcaption{padding:6px 8px;font-size:12px;color:var(--muted);line-height:1.3}
+.step figcaption b{display:block;color:var(--text);font-size:13px}
+.lb{position:fixed;inset:0;z-index:100;background:rgba(5,9,14,.92);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px}
+.lb.on{display:flex}
+.lb img{max-width:96vw;max-height:80vh;object-fit:contain;border-radius:6px}
+.lb .cap{color:#fff;text-align:center;font-size:14px}.lb .cap small{display:block;color:#9fb0bf}
+.lb .nav{display:flex;gap:10px}
 .yt a{color:var(--text)}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
@@ -158,12 +173,14 @@ html.idle .mapbg .mb{animation-play-state:paused!important;will-change:auto}
 </style>
 </head>
 <body>
+  <div id="lb" class="lb" role="dialog" aria-label="Lineup picture"><img alt=""><div class="cap"></div><div class="nav"><button class="btn" id="lbPrev" type="button">← Previous</button><button class="btn" id="lbNext" type="button">Next →</button><button class="btn" id="lbX" type="button">Close</button></div></div>
   <div class="mapbg" aria-hidden="true"><div class="mb"></div><div class="mb"></div></div>
   <header class="top"><div class="topin">
     <div class="brand"><span class="mark"></span><h1><span id="agentTitle">Brimstone</span> <em>Lineups</em></h1></div>
     <div class="actions">
       <span id="count"></span>
       <button class="btn sm" id="btnSound" type="button" title="Map music on/off" aria-pressed="true">🔊</button>
+      <button class="btn sm" id="btnMotion" type="button" title="Background movement on/off" aria-pressed="true">🌫</button>
       <div class="menu"><button class="btn sm" id="btnAgents" type="button" aria-haspopup="true" aria-expanded="false" title="Choose an agent">Agents ▾</button><div class="menu-list" id="agentList" role="menu" hidden></div></div>
       <button class="btn sm" id="btnImport" type="button" title="Import lineups from a file or pasted JSON">Import…</button>
       <button class="btn sm" id="btnExport" type="button" title="Download lineups.json">Export</button>
@@ -254,7 +271,14 @@ const hasPos = l => l.X != null && l.Y != null;
 
 /* ===== shared data layer — identical in index.html and editor.html ===== */
 const STORE_KEY = 'brimstoneLineups.v1';          // lineups live in this browser's localStorage under this key
-const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','X','Y','OriginX','OriginY'];
+const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','Images','X','Y','OriginX','OriginY'];
+/* the four lineup pictures: [key, title, what it shows] */
+const IMG_STEPS = [
+  ['Stand','Standing position','Shows where to stand'],
+  ['Landmark','Landmark','Shows what landmark to look out for'],
+  ['Align','Alignment','Shows where on the UI to align with the landmark'],
+  ['Result','Result','Shows where the fire is']];
+const normImages = v => { const a = Array.isArray(v) ? v : []; const o = [0,1,2,3].map(i => str(a[i])); return o.some(Boolean) ? o : null; };
 const r4 = v => v == null ? null : Math.round(v * 1e4) / 1e4;
 function pt(o){
   if (!o || typeof o !== 'object') return [null,null];
@@ -270,7 +294,7 @@ function normalizeOne(r){
     Location:str(r.Name) || (typeof r.Location === 'string' ? str(r.Location) : ''),
     Duration:num(r.Duration),
     Note:str(r.Note) || (typeof r.Origin === 'string' ? str(r.Origin) : ''),
-    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), X, Y, OriginX:OX, OriginY:OY
+    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), Images:normImages(r.Images), X, Y, OriginX:OX, OriginY:OY
   });
 }
 function listFrom(raw){   // a list, {lineups:[…]}, or a single lineup object
@@ -287,6 +311,7 @@ function serialize(l){
              Duration:l.Duration,
              Origin:{X:r4(l.OriginX), Y:r4(l.OriginY)},
              Note:l.Note, Agent:l.Agent, Video:l.Video};
+  if (l.Images && l.Images.some(Boolean)) o.Images = l.Images;
   for (const k of Object.keys(l)) if (!KNOWN.includes(k) && k[0] !== '_') o[k] = l[k];
   return o;
 }
@@ -680,6 +705,32 @@ function videoEl(l){
   }));
 }
 
+function imgOk(u){ return /^(https?:\/\/|data:image\/(jpeg|png|webp|gif);base64,|(?![a-z][a-z0-9+.-]*:)[^\s<>"']+$)/i.test(u); }
+let lbList = [], lbAt = 0;
+function lbShow(){
+  const lb = $('#lb'), x = lbList[lbAt]; if (!x) return;
+  lb.querySelector('img').src = x.u;
+  lb.querySelector('.cap').replaceChildren(h('b', {}, (x.i + 1) + ' · ' + x.s[1]), h('small', {}, x.s[2]));
+  lb.classList.add('on');
+}
+function lbStep(d){ if (!lbList.length) return; lbAt = (lbAt + d + lbList.length) % lbList.length; lbShow(); }
+function lbClose(){ const lb = $('#lb'); if (lb){ lb.classList.remove('on'); lb.querySelector('img').removeAttribute('src'); } }
+function imagesEl(l){
+  const list = IMG_STEPS.map((s, i) => ({s, i, u:(l.Images || [])[i]})).filter(x => x.u && imgOk(x.u));
+  if (!list.length) return null;
+  const open = n => { lbList = list; lbAt = n; lbShow(); };
+  return h('div', {class:'steps'}, h('div', {class:'k'}, 'Lineup pictures — tap to enlarge'),
+    h('div', {class:'grid'}, ...list.map((x, n) => h('figure', {class:'step', tabindex:'0', onclick:() => open(n),
+      onkeydown:e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); open(n); } }},
+      h('img', {src:x.u, alt:x.s[1], loading:'lazy', referrerpolicy:'no-referrer'}),
+      h('figcaption', {}, h('b', {}, (x.i + 1) + ' · ' + x.s[1]), x.s[2])))));
+}
+document.addEventListener('keydown', e => {
+  const lb = $('#lb'); if (!lb || !lb.classList.contains('on')) return;
+  if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowRight') lbStep(1); else if (e.key === 'ArrowLeft') lbStep(-1); else return;
+  e.preventDefault(); e.stopPropagation();
+}, true);
+
 function zoomEl(l){
   const m = curMap();
   if (!m || !m.img || l.OriginX == null || l.OriginY == null) return null;
@@ -728,6 +779,7 @@ function renderDetail(){
     h('h2', {class:'title'}, nm(l)),
     videoEl(l),
     y ? h('div', {class:'yt'}, 'Video not loading? ', h('a', {href:'https://www.youtube.com/watch?v=' + y.id + (y.start ? '&t=' + y.start + 's' : ''), target:'_blank', rel:'noopener'}, 'Open on YouTube ↗')) : h('div', {class:'yt'}),
+    imagesEl(l),
     h('div', {class:'stats'},
       h('div', {class:'stat'}, h('div', {class:'k'}, 'Wait before firing'), h('div', {class:'v'}, wait == null ? '—' : fmt(wait) + 's'),
         h('small', {}, wait == null ? 'add the air time' : 'after plant · assuming not halved'),
@@ -997,10 +1049,23 @@ function ambWake(){                          // after a click/key, or when the t
 function ambBackground(name){
   const tok = ++ambBgTok, layers = document.querySelectorAll('.mapbg .mb'), url = ambFile(name, 'png');
   const img = new Image(); img.src = url;
-  (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(() => {
+  (img.decode ? img.decode() : new Promise((ok, no) => { img.onload = ok; img.onerror = no; })).then(async () => {
     if (tok !== ambBgTok) return;
+    /* the faint background doesn't need the full-size picture: a 1024 px copy keeps the GPU's memory use small */
+    let use = url, blob = null;
+    try {
+      const k = Math.min(1, 1024 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .8));
+      if (blob) use = URL.createObjectURL(blob);
+    } catch(e){ /* e.g. opened from a file: use the original */ }
+    if (tok !== ambBgTok){ if (blob) URL.revokeObjectURL(use); return; }
     const cur = layers[ambLayer], nxt = layers[1 - ambLayer];
-    nxt.style.backgroundImage = `url("${url}")`;
+    if (nxt._blob) URL.revokeObjectURL(nxt._blob);
+    nxt._blob = blob ? use : null;
+    nxt.style.backgroundImage = `url("${use}")`;
+    nxt.style.animation = 'none'; void nxt.offsetWidth; nxt.style.animation = '';      // start its slow drift again
     nxt.classList.add('on'); cur.classList.remove('on'); ambLayer = 1 - ambLayer;
   }, () => { if (tok === ambBgTok) layers.forEach(l => l.classList.remove('on')); });
 }
@@ -1032,6 +1097,11 @@ document.addEventListener('visibilitychange', () => {
   if (!tr){ ambStart(ambMap); return; }
   clearTimeout(tr.hideT); ambWake(); tr.fade(AMB.vol, AMB.fadeIn);
 });
+const MOTION_KEY = 'brimstoneLineups.motion';
+let motionOn = true; try { motionOn = localStorage.getItem(MOTION_KEY) !== '0'; } catch(e){}
+function paintMotion(){ document.documentElement.classList.toggle('still', !motionOn); const b = $('#btnMotion'); b.classList.toggle('off', !motionOn); b.setAttribute('aria-pressed', String(motionOn)); b.title = motionOn ? 'Background movement: on (click to hold it still and save GPU)' : 'Background movement: off'; }
+$('#btnMotion').addEventListener('click', () => { motionOn = !motionOn; try { localStorage.setItem(MOTION_KEY, motionOn ? '1' : '0'); } catch(e){} paintMotion(); });
+paintMotion();
 function paintSoundBtn(){ const b = $('#btnSound'); b.textContent = ambOn ? '🔊' : '🔇'; b.classList.toggle('off', !ambOn); b.setAttribute('aria-pressed', String(ambOn)); }
 $('#btnSound').addEventListener('click', () => {
   ambOn = !ambOn; try { localStorage.setItem(AMB.key, ambOn ? 'on' : 'off'); } catch(e){}
@@ -1039,6 +1109,9 @@ $('#btnSound').addEventListener('click', () => {
   if (!ambOn) ambStop(); else if (ambMap) ambStart(ambMap);
 });
 paintSoundBtn();
+
+$('#lbPrev').onclick = () => lbStep(-1); $('#lbNext').onclick = () => lbStep(1); $('#lbX').onclick = lbClose;
+$('#lb').addEventListener('click', e => { if (e.target.id === 'lb') lbClose(); });
 
 /* ---------- go ---------- */
 (async function init(){
@@ -1057,6 +1130,6 @@ window.addEventListener('hashchange', () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.14.004</div>
+<div class="appver" id="appver">ALPHA v0.15.001</div>
 </body>
 </html>

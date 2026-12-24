@@ -285,7 +285,14 @@ function ago(iso){
 const safeName = t => (str(t).replace(/[^\p{L}\p{N} ._-]+/gu, '').trim().slice(0, 60)) || 'lineup';
 
 const STORE_KEY = 'brimstoneLineups.v1';          // lineups live in this browser's localStorage under this key
-const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','X','Y','OriginX','OriginY'];
+const KNOWN = ['Map','Site','Name','Location','Duration','Wait','Origin','Note','Agent','Video','Images','X','Y','OriginX','OriginY'];
+/* the four lineup pictures: [key, title, what it shows] */
+const IMG_STEPS = [
+  ['Stand','Standing position','Shows where to stand'],
+  ['Landmark','Landmark','Shows what landmark to look out for'],
+  ['Align','Alignment','Shows where on the UI to align with the landmark'],
+  ['Result','Result','Shows where the fire is']];
+const normImages = v => { const a = Array.isArray(v) ? v : []; const o = [0,1,2,3].map(i => str(a[i])); return o.some(Boolean) ? o : null; };
 const r4 = v => v == null ? null : Math.round(v * 1e4) / 1e4;
 function pt(o){
   if (!o || typeof o !== 'object') return [null,null];
@@ -301,7 +308,7 @@ function normalizeOne(r){
     Location:str(r.Name) || (typeof r.Location === 'string' ? str(r.Location) : ''),
     Duration:num(r.Duration),
     Note:str(r.Note) || (typeof r.Origin === 'string' ? str(r.Origin) : ''),
-    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), X, Y, OriginX:OX, OriginY:OY
+    Agent:str(r.Agent) || 'Brimstone', Video:str(r.Video), Images:normImages(r.Images), X, Y, OriginX:OX, OriginY:OY
   });
 }
 function listFrom(raw){   // a list, {lineups:[…]}, or a single lineup object
@@ -318,6 +325,7 @@ function serialize(l){
              Duration:l.Duration,
              Origin:{X:r4(l.OriginX), Y:r4(l.OriginY)},
              Note:l.Note, Agent:l.Agent, Video:l.Video};
+  if (l.Images && l.Images.some(Boolean)) o.Images = l.Images;
   for (const k of Object.keys(l)) if (!KNOWN.includes(k) && k[0] !== '_') o[k] = l[k];
   return o;
 }
@@ -407,8 +415,10 @@ function cleanOne(r){
   const n = normalizeOne(r), cl = v => v == null ? null : Math.min(1, Math.max(0, v));
   return {Map:n.Map.slice(0,40), Site:n.Site.slice(0,20), Location:n.Location.slice(0,80), Duration:n.Duration,
           Note:n.Note.slice(0,500), Agent:n.Agent.slice(0,30), Video:n.Video.slice(0,200),
-          X:cl(n.X), Y:cl(n.Y), OriginX:cl(n.OriginX), OriginY:cl(n.OriginY)};
+          Images:cleanImgs(n.Images), X:cl(n.X), Y:cl(n.Y), OriginX:cl(n.OriginX), OriginY:cl(n.OriginY)};
 }
+/* packs only carry https image links (pictures embedded in someone's browser are too big and are left out) */
+function cleanImgs(a){ const o = (a || []).map(u => /^https:\/\/[^\s<>"']{1,300}$/i.test(u) ? u : ''); return o.some(Boolean) ? o : null; }
 
 /* ---------- Supabase (plain REST, no SDK) ---------- */
 const configured = !/YOUR-PROJECT/.test(SUPABASE_URL) && !/^YOUR-/.test(SUPABASE_KEY);
@@ -672,6 +682,7 @@ uPost.addEventListener('click', async () => {
   if (picked.length > 100) return bad('A pack can hold up to 100 lineups.');
   if (uHoney.value){ dlgUp.close(); return; }            // bots fill the hidden field
   try { if (Date.now() - Number(localStorage.getItem(LASTPOST_KEY) || 0) < 20000) return bad('Please wait a few seconds before posting again.'); } catch(e){}
+  const leftOut = picked.reduce((n, l) => n + (l.Images || []).filter(u => u && !/^https:\/\//i.test(u)).length, 0);
   const lineups = mergeLists([], picked.map(cleanOne).filter(Boolean)).map(serialize);   // near-identical lineups are posted once
   uPost.disabled = true; uMsg.className = 'note'; uMsg.textContent = 'Posting…';
   try {
@@ -679,7 +690,7 @@ uPost.addEventListener('click', async () => {
       title:title.slice(0, 80), author:author.slice(0, 40), description:description.slice(0, 500),
       agents:[...new Set(lineups.map(l => l.Agent))].slice(0, 12), maps:[...new Set(lineups.map(l => l.Map).filter(Boolean))].slice(0, 20), lineups}});
     try { localStorage.setItem(LASTPOST_KEY, String(Date.now())); } catch(e){}
-    dlgUp.close(); toast(`Posted “${title}” — it’s live now`);
+    dlgUp.close(); toast(`Posted “${title}” — it’s live now` + (leftOut ? ` (${leftOut} picture${leftOut === 1 ? '' : 's'} saved only in this browser ${leftOut === 1 ? 'was' : 'were'} left out — use image links to share them)` : ''));
     await loadPacks(); renderPacks();
   } catch(e){ bad('Couldn’t post: ' + e.message); }
   uPost.disabled = false;
@@ -914,6 +925,6 @@ $('#ownerLink').addEventListener('click', async () => {
 })();
 </script>
 <style>.appver{position:fixed;left:8px;bottom:5px;z-index:30;font:10px/1 ui-monospace,Consolas,monospace;letter-spacing:.04em;color:#8fa1b0;opacity:.55;pointer-events:none;user-select:none}</style>
-<div class="appver" id="appver">ALPHA v0.14.004</div>
+<div class="appver" id="appver">ALPHA v0.15.001</div>
 </body>
 </html>
